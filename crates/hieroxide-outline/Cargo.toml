@@ -19,8 +19,8 @@ hieroxide-core = { path = "../hieroxide-core" }
 libm = "0.2.16"
 
 [dev-dependencies]
-# Holds `font.rs` to a general parser, over the whole font.
-ttf-parser = { version = "0.25.1", default-features = false, features = ["std"] }
+# No ttf-parser: `font.rs` is held to its output, frozen in tests/data/newgardiner-digest.txt, as
+# ttf-parser is unmaintained (RUSTSEC-2026-0192); regenerating it needs the commit that added `write_digest`.
 flate2 = { version = "1.1.11", default-features = false, features = ["rust_backend"] }
 
 [[example]]

@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! What the raster reads of an OpenType font with CFF outlines: the `cmap` (formats 4 and 12),
 //! advance widths, units per em, and the Type 2 charstrings. It reads only what NewGardiner needs,
-//! at a fraction of the size of a general parser: the test `same_as_ttf_parser` holds it to
-//! `ttf-parser`, glyph by glyph, over the whole font. Every read is checked, so bad data gives
-//! `None` or an empty outline, never a panic.
+//! at a fraction of the size of a general parser: the test `same_as_frozen_ttf_parser` holds it to
+//! the output of `ttf-parser`, glyph by glyph, over the whole font. That output is frozen in
+//! `tests/data/newgardiner-digest.txt`, because ttf-parser is unmaintained (RUSTSEC-2026-0192) and
+//! no longer a dependency; regenerating the file needs the commit "Freeze ttf-parser's outlines,
+//! advances and cmap as a digest fixture", which has the `write_digest` test. Every read is
+//! checked, so bad data gives `None` or an empty outline, never a panic.
 
 pub use hieroxide_core::layout::Seg;
 
@@ -561,51 +564,113 @@ impl Charstring<'_, '_> {
 mod tests {
     use super::*;
 
-    struct B(Vec<Seg>);
-    impl ttf_parser::OutlineBuilder for B {
-        fn move_to(&mut self, x: f32, y: f32) {
-            self.0.push(Seg::Move(x, y));
+    const DIGEST: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/newgardiner-digest.txt");
+    const BLOCK: u16 = 64;
+
+    /// FNV-1a, 64 bits: small, fixed, and the same on every platform.
+    struct Fnv(u64);
+    impl Fnv {
+        fn new() -> Self {
+            Fnv(0xcbf2_9ce4_8422_2325)
         }
-        fn line_to(&mut self, x: f32, y: f32) {
-            self.0.push(Seg::Line(x, y));
+        fn bytes(&mut self, b: &[u8]) {
+            for x in b {
+                self.0 = (self.0 ^ u64::from(*x)).wrapping_mul(0x0000_0100_0000_01b3);
+            }
         }
-        fn quad_to(&mut self, _: f32, _: f32, _: f32, _: f32) {
-            panic!("a quadratic in a CFF font");
-        }
-        fn curve_to(&mut self, a: f32, b: f32, c: f32, d: f32, e: f32, f: f32) {
-            self.0.push(Seg::Cubic(a, b, c, d, e, f));
-        }
-        fn close(&mut self) {
-            self.0.push(Seg::Close);
+        fn f32s(&mut self, tag: u8, v: &[f32]) {
+            self.bytes(&[tag]);
+            for x in v {
+                self.bytes(&x.to_bits().to_le_bytes());
+            }
         }
     }
 
-    /// Every glyph, every character of the font, every advance.
-    #[test]
-    fn same_as_ttf_parser() {
-        let p = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/NewGardiner.otf");
-        let data = std::fs::read(p).expect("docs/NewGardiner.otf");
-        let face = ttf_parser::Face::parse(&data, 0).expect("ttf-parser");
-        let font = Font::parse(&data).expect("font");
-        assert_eq!(font.units_per_em, face.units_per_em());
-        let mut outlines = 0;
-        for g in 0..face.number_of_glyphs() {
-            let mut b = B(Vec::new());
-            let _ = face.outline_glyph(ttf_parser::GlyphId(g), &mut b);
-            assert_eq!(font.outline(g), b.0, "glyph {g}");
-            assert_eq!(Some(font.advance(g)), face.glyph_hor_advance(ttf_parser::GlyphId(g)), "advance of {g}");
-            outlines += usize::from(!b.0.is_empty());
+    /// What a parser says of the font: units per em, glyph count, the number of glyphs with ink,
+    /// one hash of advance and outline per block of 64 glyphs, and the whole cmap.
+    #[derive(Debug, PartialEq)]
+    struct Digest {
+        units_per_em: u16,
+        glyphs: u16,
+        outlines: usize,
+        blocks: Vec<u64>,
+        mapped: usize,
+        cmap: u64,
+    }
+
+    fn digest(units_per_em: u16, glyphs: u16, advance: impl Fn(u16) -> u16, outline: impl Fn(u16) -> Vec<Seg>, glyph_index: impl Fn(char) -> Option<u16>) -> Digest {
+        let (mut outlines, mut blocks) = (0, Vec::new());
+        for first in (0..glyphs).step_by(usize::from(BLOCK)) {
+            let mut h = Fnv::new();
+            for g in first..glyphs.min(first.saturating_add(BLOCK)) {
+                h.bytes(&advance(g).to_le_bytes());
+                let o = outline(g);
+                outlines += usize::from(!o.is_empty());
+                for seg in o {
+                    match seg {
+                        Seg::Move(x, y) => h.f32s(0, &[x, y]),
+                        Seg::Line(x, y) => h.f32s(1, &[x, y]),
+                        Seg::Cubic(a, b, c, d, e, f) => h.f32s(2, &[a, b, c, d, e, f]),
+                        Seg::Close => h.bytes(&[3]),
+                    }
+                }
+                h.bytes(&[0xff]);
+            }
+            blocks.push(h.0);
         }
-        assert!(outlines > 4000, "{outlines}");
-        let mut mapped = 0;
+        let (mut mapped, mut cmap) = (0, Fnv::new());
         for cp in 0..0x11_0000u32 {
-            if let Some(ch) = char::from_u32(cp) {
-                let theirs = face.glyph_index(ch).map(|g| g.0).filter(|g| *g != 0);
-                assert_eq!(font.glyph_index(ch), theirs, "U+{cp:X}");
-                mapped += usize::from(theirs.is_some());
+            if let Some(g) = char::from_u32(cp).and_then(&glyph_index).filter(|g| *g != 0) {
+                cmap.bytes(&cp.to_le_bytes());
+                cmap.bytes(&g.to_le_bytes());
+                mapped += 1;
             }
         }
-        assert!(mapped > 4000, "{mapped}");
+        Digest { units_per_em, glyphs, outlines, blocks, mapped, cmap: cmap.0 }
+    }
+
+    fn font_digest(font: &Font, glyphs: u16) -> Digest {
+        digest(font.units_per_em, glyphs, |g| font.advance(g), |g| font.outline(g), |c| font.glyph_index(c))
+    }
+
+    fn data() -> Vec<u8> {
+        std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/NewGardiner.otf")).expect("docs/NewGardiner.otf")
+    }
+
+    fn parse_text(t: &str) -> Digest {
+        let mut d = Digest { units_per_em: 0, glyphs: 0, outlines: 0, blocks: Vec::new(), mapped: 0, cmap: 0 };
+        for line in t.lines().filter(|l| !l.starts_with('#')) {
+            let w: Vec<&str> = line.split_whitespace().collect();
+            match w[..] {
+                ["units_per_em", v] => d.units_per_em = v.parse().unwrap(),
+                ["glyphs", v] => d.glyphs = v.parse().unwrap(),
+                ["outlines", v] => d.outlines = v.parse().unwrap(),
+                ["mapped", v] => d.mapped = v.parse().unwrap(),
+                ["cmap", v] => d.cmap = u64::from_str_radix(v, 16).unwrap(),
+                ["block", i, v] => {
+                    assert_eq!(i.parse::<usize>().unwrap(), d.blocks.len());
+                    d.blocks.push(u64::from_str_radix(v, 16).unwrap());
+                }
+                _ => panic!("bad line in the digest: {line}"),
+            }
+        }
+        d
+    }
+
+    /// Every glyph, every character of the font, every advance, against ttf-parser's frozen output.
+    #[test]
+    fn same_as_frozen_ttf_parser() {
+        let data = data();
+        let font = Font::parse(&data).expect("font");
+        let want = parse_text(&std::fs::read_to_string(DIGEST).expect("the digest fixture"));
+        let got = font_digest(&font, want.glyphs);
+        assert_eq!((got.units_per_em, got.glyphs), (want.units_per_em, want.glyphs));
+        for (i, (g, w)) in got.blocks.iter().zip(&want.blocks).enumerate() {
+            let first = i * usize::from(BLOCK);
+            assert_eq!(g, w, "glyphs {first}..{}", (first + usize::from(BLOCK)).min(usize::from(want.glyphs)));
+        }
+        assert_eq!(got, want);
+        assert!(want.outlines > 4000 && want.mapped > 4000);
     }
 
     #[test]

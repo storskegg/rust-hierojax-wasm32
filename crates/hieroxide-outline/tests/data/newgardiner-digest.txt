@@ -1,0 +1,82 @@
+# What ttf-parser 0.25.1 says of docs/NewGardiner.otf (SHA-256
+# 9ac283b7b1389029dbe5451994a7baaa789c21c1736f9af7c708c825310343d0), frozen here, and checked
+# equal to `Font` when it was written. Per block of 64 glyphs: FNV-1a 64 over each glyph's
+# advance (u16) and its segments (a tag byte, then each coordinate's f32 bits), little-endian.
+units_per_em 1000
+glyphs 4662
+outlines 4661
+mapped 4661
+cmap 87a1f6271d759ab5
+block 0 6cc1e2de2b7e6792
+block 1 9f75e3a03193d4f5
+block 2 1f7d36c15a4bfed8
+block 3 c70911da765b5615
+block 4 f19b2b6b3b6fe694
+block 5 a2bca4e39fc1e00f
+block 6 6cc593ec4237213f
+block 7 4e0ce5c3d28e3772
+block 8 f4d94103928bd3d9
+block 9 7819a5570127b300
+block 10 4033ece4f056f94e
+block 11 4fe57592012a2461
+block 12 87d5f0f2d40ea02b
+block 13 a6a7c5f595f9993e
+block 14 393f629244fca249
+block 15 b18880d69912a88e
+block 16 670c30346253d820
+block 17 8b267c3c2fb13cda
+block 18 de8b60d8d6ebfbcd
+block 19 159a7f9a036b89dd
+block 20 732529d8282bd5a3
+block 21 466a35b97db97c9a
+block 22 b5597e0f49fc27ab
+block 23 471f912737d2a6a4
+block 24 19c33ae7ad741e9a
+block 25 de7a724c274c6efa
+block 26 fc409a1a53097672
+block 27 7327b9ba767bf8f8
+block 28 56f3843e0b792ab7
+block 29 8dfaccaaa5d01dc6
+block 30 45fb922573b0d964
+block 31 aa1563ab85b8aeed
+block 32 da5742aa7b05b86f
+block 33 e97a7c410e4f4388
+block 34 7971e63e4da862bf
+block 35 d19bdf6993bcc033
+block 36 25844ab973b49175
+block 37 1bbfd59fb447a45a
+block 38 0afd5900142ce807
+block 39 3100f33d26e4a968
+block 40 db43fb1df01e39d2
+block 41 c689533667d48e64
+block 42 621cf499f61040f9
+block 43 8a716938a039a529
+block 44 3e1e8e83fbe889a9
+block 45 8611e073121d42b3
+block 46 0d4ae29301b6e4b2
+block 47 23e0f786a2d1d4d4
+block 48 3628ef76d08a33ba
+block 49 aca5221bf6746247
+block 50 2de45dfb682909c4
+block 51 455dd1266e714f21
+block 52 edae01e2d7fb4e21
+block 53 70a98afade7c3192
+block 54 f77e0e53de892360
+block 55 d824a61583c6500f
+block 56 fcae12170714a962
+block 57 bdbabd074a40d495
+block 58 4be83e1c745d90b2
+block 59 a71f4085552c2805
+block 60 360456cf77a26a28
+block 61 937ef479c329c752
+block 62 3a24fae39b330442
+block 63 95112d3c77a0617c
+block 64 998f1c0f5d8eb3ef
+block 65 9fde749eb2c23e8b
+block 66 691d79cac530a03c
+block 67 54db4101fd52c604
+block 68 ef7ad126c0eaa27f
+block 69 5b713075f999d614
+block 70 cab0a9f34a7d060d
+block 71 093930f366e33892
+block 72 8543edaddfddaeba
