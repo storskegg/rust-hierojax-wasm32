@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! What the raster reads of an OpenType font with CFF outlines: the `cmap` (formats 4 and 12),
 //! advance widths, units per em, and the Type 2 charstrings. It reads only what NewGardiner needs,
-//! at a fraction of the size of a general parser: the test `same_as_ttf_parser` holds it to
-//! `ttf-parser`, glyph by glyph, over the whole font. Every read is checked, so bad data gives
-//! `None` or an empty outline, never a panic.
+//! at a fraction of the size of a general parser: the test `same_as_frozen_ttf_parser` holds it to
+//! the output of `ttf-parser`, glyph by glyph, over the whole font. That output is frozen in
+//! `tests/data/newgardiner-digest.txt`, because ttf-parser is unmaintained (RUSTSEC-2026-0192) and
+//! no longer a dependency; regenerating the file needs the commit "Freeze ttf-parser's outlines,
+//! advances and cmap as a digest fixture", which has the `write_digest` test. Every read is
+//! checked, so bad data gives `None` or an empty outline, never a panic.
 
 pub use hieroxide_core::layout::Seg;
 
@@ -561,25 +564,6 @@ impl Charstring<'_, '_> {
 mod tests {
     use super::*;
 
-    struct B(Vec<Seg>);
-    impl ttf_parser::OutlineBuilder for B {
-        fn move_to(&mut self, x: f32, y: f32) {
-            self.0.push(Seg::Move(x, y));
-        }
-        fn line_to(&mut self, x: f32, y: f32) {
-            self.0.push(Seg::Line(x, y));
-        }
-        fn quad_to(&mut self, _: f32, _: f32, _: f32, _: f32) {
-            panic!("a quadratic in a CFF font");
-        }
-        fn curve_to(&mut self, a: f32, b: f32, c: f32, d: f32, e: f32, f: f32) {
-            self.0.push(Seg::Cubic(a, b, c, d, e, f));
-        }
-        fn close(&mut self) {
-            self.0.push(Seg::Close);
-        }
-    }
-
     const DIGEST: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/newgardiner-digest.txt");
     const BLOCK: u16 = 64;
 
@@ -653,20 +637,6 @@ mod tests {
         std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/NewGardiner.otf")).expect("docs/NewGardiner.otf")
     }
 
-    fn text(d: &Digest) -> String {
-        let mut s = String::from(
-            "# What ttf-parser 0.25.1 says of docs/NewGardiner.otf (SHA-256\n\
-             # 9ac283b7b1389029dbe5451994a7baaa789c21c1736f9af7c708c825310343d0), frozen here, and checked\n\
-             # equal to `Font` when it was written. Per block of 64 glyphs: FNV-1a 64 over each glyph's\n\
-             # advance (u16) and its segments (a tag byte, then each coordinate's f32 bits), little-endian.\n",
-        );
-        s += &format!("units_per_em {}\nglyphs {}\noutlines {}\nmapped {}\ncmap {:016x}\n", d.units_per_em, d.glyphs, d.outlines, d.mapped, d.cmap);
-        for (i, b) in d.blocks.iter().enumerate() {
-            s += &format!("block {i} {b:016x}\n");
-        }
-        s
-    }
-
     fn parse_text(t: &str) -> Digest {
         let mut d = Digest { units_per_em: 0, glyphs: 0, outlines: 0, blocks: Vec::new(), mapped: 0, cmap: 0 };
         for line in t.lines().filter(|l| !l.starts_with('#')) {
@@ -687,29 +657,6 @@ mod tests {
         d
     }
 
-    /// Writes the fixture from ttf-parser: `cargo test -p hieroxide-outline write_digest -- --ignored`.
-    #[test]
-    #[ignore]
-    fn write_digest() {
-        let data = data();
-        let face = ttf_parser::Face::parse(&data, 0).expect("ttf-parser");
-        let glyphs = face.number_of_glyphs();
-        let d = digest(
-            face.units_per_em(),
-            glyphs,
-            |g| face.glyph_hor_advance(ttf_parser::GlyphId(g)).expect("advance"),
-            |g| {
-                let mut b = B(Vec::new());
-                let _ = face.outline_glyph(ttf_parser::GlyphId(g), &mut b);
-                b.0
-            },
-            |c| face.glyph_index(c).map(|g| g.0),
-        );
-        assert_eq!(d, font_digest(&Font::parse(&data).expect("font"), glyphs));
-        std::fs::create_dir_all(std::path::Path::new(DIGEST).parent().unwrap()).unwrap();
-        std::fs::write(DIGEST, text(&d)).unwrap();
-    }
-
     /// Every glyph, every character of the font, every advance, against ttf-parser's frozen output.
     #[test]
     fn same_as_frozen_ttf_parser() {
@@ -724,34 +671,6 @@ mod tests {
         }
         assert_eq!(got, want);
         assert!(want.outlines > 4000 && want.mapped > 4000);
-    }
-
-    /// Every glyph, every character of the font, every advance.
-    #[test]
-    fn same_as_ttf_parser() {
-        let p = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/NewGardiner.otf");
-        let data = std::fs::read(p).expect("docs/NewGardiner.otf");
-        let face = ttf_parser::Face::parse(&data, 0).expect("ttf-parser");
-        let font = Font::parse(&data).expect("font");
-        assert_eq!(font.units_per_em, face.units_per_em());
-        let mut outlines = 0;
-        for g in 0..face.number_of_glyphs() {
-            let mut b = B(Vec::new());
-            let _ = face.outline_glyph(ttf_parser::GlyphId(g), &mut b);
-            assert_eq!(font.outline(g), b.0, "glyph {g}");
-            assert_eq!(Some(font.advance(g)), face.glyph_hor_advance(ttf_parser::GlyphId(g)), "advance of {g}");
-            outlines += usize::from(!b.0.is_empty());
-        }
-        assert!(outlines > 4000, "{outlines}");
-        let mut mapped = 0;
-        for cp in 0..0x11_0000u32 {
-            if let Some(ch) = char::from_u32(cp) {
-                let theirs = face.glyph_index(ch).map(|g| g.0).filter(|g| *g != 0);
-                assert_eq!(font.glyph_index(ch), theirs, "U+{cp:X}");
-                mapped += usize::from(theirs.is_some());
-            }
-        }
-        assert!(mapped > 4000, "{mapped}");
     }
 
     #[test]
