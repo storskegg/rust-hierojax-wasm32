@@ -443,7 +443,11 @@ shim and compared in DOM, canvas pixels, boxes as left, boxes after a fresh layo
 volume test for batching, which the fixed pages cannot give, and how the rule for WebKit was found
 (`js/compat/README.md`): `node mixedpages.mjs --impl ../../build/compat --pages 250 --seed 5`; `--only <seed>
 --detail` lists the elements that differ for one page, `--save` writes its HTML. Multi-column containers are left out
-unless `--multicol` (Firefox lays those out differently by up to 0.6 px, with or without batching).
+unless `--multicol`. Firefox leaves the boxes of a multi-column block 1/60 px apart depending on when the page is written (DJE-79):
+upstream polls for the font with timers and the shim waits on a promise, so they write after different numbers of layout ticks (max 0.267 px
+over 2000 pages; upstream differs from itself on 0.7% of pages); the DOM, canvases and boxes after a fresh layout are always the same. It is gated
+in Firefox with an allowance on the boxes as left: `node mixedpages.mjs --impl ../../build/compat --engines firefox --multicol --left-allowance 0.6 --pages 100`
+(the pages that fall within it are counted in the output).
 
 Consistent mode has its own stand-in for `hierojax` on these pages (`tests/bench/consistent-shim.js`):
 `node tests/bench/make-consistent.mjs`, then `--impl ../../build/consistent-bench`.
