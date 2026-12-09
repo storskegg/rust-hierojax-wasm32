@@ -7,6 +7,10 @@
 // `batchedge`, `realpages`) cannot give: it finds out whether the way a page is written makes
 // any difference to what it looks like.
 //
+//   `--self upstream|impl` compares a build with itself (two fresh loads of the same page; upstream with upstream,
+//   or --impl with --impl) instead of upstream with --impl: the noise floor of the comparison. It also prints the
+//   largest box difference (px) of the left and fresh boxes.
+//
 //   node mixedpages.mjs --impl ../../build/compat [--levers batch,fontwait,forcebatch]
 //                       [--engines chromium,firefox,webkit] [--pages 200] [--seed 1]
 //                       [--max-fragments 24] [--max-codepoints 14] [--trigger-only] [--multicol]
@@ -15,6 +19,11 @@
 // multi-column block differently when it is written by the shim and by upstream (boxes as left, by up
 // to 0.6 px; the DOM, canvases and boxes after a fresh layout are the same), with the shipped shim and
 // with the unchanged one before this milestone, and not at all in Chromium and WebKit; so it is off.
+// DJE-79: it is not the order of the writes (the test build with batching off, and a build that appends
+// the markup child by child, differ from upstream as often) but the time the page is written: Firefox's
+// multicol height depends on how many layout ticks passed since the first layout, so it differs by 1/60 px
+// steps (up to 0.27 px measured), and upstream, which polls for the font with timers, is written later than
+// the shim, which waits on a promise. See repro/multicol-reflow.html and `--self`.
 //
 // Compared per page: the canonical DOM of the body, each canvas's pixels, the bounding box of
 // every fragment as the page left it and again after a fresh layout of the same DOM, the log and
@@ -46,6 +55,7 @@ const { values: v } = parseArgs({
     detail: { type: 'boolean' },
     save: { type: 'string' },
     multicol: { type: 'boolean' },
+    self: { type: 'string' },
   },
 });
 if (!v.impl) {
@@ -190,11 +200,17 @@ for (const engine of v.engines.split(',')) {
   const diffs = { dom: 0, canvases: 0, left: 0, fresh: 0, log: 0, errors: 0 };
   const shown = [];
   let leftStale = 0;
+  const maxDelta = { left: 0, fresh: 0 };
   for (const seed of seeds) {
     const html = makePage(seed);
     if (v.save) fs.writeFileSync(v.save, html);
-    const a = await run(browser, 'upstream', null, html);
-    const b = await run(browser, impl, v.levers, html, v.init);
+    const self = v.self === 'upstream' ? 'upstream' : v.self === 'impl' ? impl : null;
+    const a = await run(browser, self ?? 'upstream', self ? v.levers && self !== 'upstream' ? v.levers : null : null, html, self && self !== 'upstream' ? v.init : undefined);
+    const b = await run(browser, self ?? impl, self === 'upstream' ? null : v.levers, html, self === 'upstream' ? undefined : v.init);
+    for (const k of ['left', 'fresh']) {
+      if (a[k].length !== b[k].length) { maxDelta[k] = Infinity; continue; }
+      for (let i = 0; i < a[k].length; i++) for (let j = 0; j < 4; j++) maxDelta[k] = Math.max(maxDelta[k], Math.abs(a[k][i][j] - b[k][i][j]));
+    }
     stats.pages++;
     stats.fragments += a.left.length;
     const hasDom = /data-type="(?!canvas|svg)[^"]*"/.test(html), hasSep = /data-separated="true"/.test(html);
@@ -220,6 +236,7 @@ for (const engine of v.engines.split(',')) {
   }
   await browser.close();
   console.log(`${engine.padEnd(9)} ${stats.pages} pages, ${stats.fragments} fragments (${stats.domSepPages} pages with a dom and a separated fragment; upstream's own boxes differ from a fresh layout on ${leftStale}): `
+    + `max box delta ${JSON.stringify(maxDelta)} `
     + (Object.values(diffs).some(Boolean) ? 'DIFFERENT ' + JSON.stringify(diffs) : 'no differences'));
 }
 console.log(bad ? `${bad} pages differ` : 'no differences');
