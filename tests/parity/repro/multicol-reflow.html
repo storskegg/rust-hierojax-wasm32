@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- DJE-79. The finished blocks of a `columns:2` container (page seed 100124 of tests/parity/mixedpages.mjs
+     --multicol, as upstream hierojax.js leaves it), emptied and written again (the last box is the columns block itself, then a block that follows it), with and without a layout
+     forced between the writes. The same DOM, the same engine: in Firefox the boxes as left differ with the
+     order of layouts, by fractions of a pixel (1/60 px steps), and not always the same as a fresh layout of
+     that DOM. In the live pages the order of the writes is not the whole story: the time before the first write (layout ticks since the first layout) moves the same boxes by the same steps.
+     Needs ../../../docs/hierojax.css and the font next to it. Run: node run.mjs --engines firefox -->
+<html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="../../../docs/hierojax.css"></head><body>
+<div style="columns:2"><br><span class="hierojax" data-mx="0" data-align="middle" data-dir="hrl" data-fontsize="33.6" data-separated="false" data-type="dom" style="font-size: 33.6px; color: rgb(0, 0, 0); width: 26.07px; height: 35.95px;"><div class="hierojax-dom-sign" style="font-size: 33.16px; height: 33.16px; color: rgb(0, 0, 0); left: -9.51px; bottom: 19.37px; transform: translate(10.68px, 18.42px) scale(-1, 1);">𓏶</div><div class="hierojax-dom-hidden">𓐲</div><div class="hierojax-dom-sign" style="font-size: 19.18px; height: 19.18px; color: rgb(0, 0, 0); left: -4.73px; bottom: 26.36px; transform: translate(19.97px, -3.04px) scale(-1, 1);">𓏏</div></span><span style="font-size:11px">small</span><span class="hierojax-v-container" data-mx="1" data-bracketcolor="blue" data-dir="vrl" data-fontsize="28" data-linesize="2" data-log="true" data-sep="0.01" data-separated="true" data-shadepattern="uniform" data-standalone="true" data-type="canvas" style="font-size: 40px; color: rgb(64, 255, 0); width: 57px; height: 29px;"><canvas width="57" height="29"></canvas></span>some text <span class="hierojax hierojax-border" data-mx="2" data-align="middle" data-border="true" data-dir="hlr" data-fontsize="28" data-log="true" data-sep="0.2" data-type="dom" style="font-size: 40px; color: rgb(0, 64, 255); width: 33.49px; height: 33.6px;"><div class="hierojax-dom-sign" style="font-size: 22.22px; height: 22.22px; color: rgb(0, 64, 255); left: -11.11px; bottom: 22.49px; transform: translate(14.06px, 19.84px) scale(1);">𓅭</div><div class="hierojax-dom-hidden">𓐴</div><div class="hierojax-dom-sign" style="font-size: 13.15px; height: 13.15px; color: rgb(0, 64, 255); left: -1.67px; bottom: 27.03px; transform: translate(20.46px, 9.46px) scale(1);">𓊈</div><div class="hierojax-dom-hidden"></div><div class="hierojax-dom-hidden">𓐾</div><div class="hierojax-dom-sign" style="font-size: 9.73px; height: 9.73px; color: rgb(0, 64, 255); left: -3.37px; bottom: 28.74px; transform: translate(24.75px, 9.44px) scale(1);">𓀀</div><div class="hierojax-dom-hidden">𓐿</div><div class="hierojax-dom-sign" style="font-size: 13.15px; height: 13.15px; color: rgb(0, 64, 255); left: -1.62px; bottom: 27.03px; transform: translate(29.06px, 9.46px) scale(1);">𓊉</div><div class="hierojax-dom-hidden"></div><div class="hierojax-dom-visual" style="font-size: 13.15px; height: 13.15px; color: rgb(0, 64, 255); left: -6.57px; bottom: 27.03px; transform: translate(24.73px, 9.46px) scale(0.43, 1);"></div></span><br><span class="hierojax" data-mx="3" style="font-size:30px;color:rgb(0, 0, 0)"><svg width="63" height="33"><text x="0" y="0"><tspan class="hierojax-svg-sign" x="-14.70" y="15.00" style="font-size: 30px; line-height: 30px;" fill="rgb(0, 0, 0)" dx="16.15" dy="-9.15">𓈖</tspan><tspan class="hierojax-svg-hidden">𓐰</tspan><tspan class="hierojax-svg-sign" x="-7.09" y="14.37" style="font-size: 28.75px; line-height: 28.75px;" fill="rgb(0, 0, 0)" dx="8.33" dy="15.78">𓏏</tspan><tspan class="hierojax-svg-hidden">𓐱</tspan><tspan class="hierojax-svg-sign" x="-6.71" y="14.37" style="font-size: 28.75px; line-height: 28.75px;" fill="rgb(0, 0, 0)" dx="24.43" dy="16.74">𓏭</tspan><tspan class="hierojax-svg-sign" x="-14.00" y="15.00" style="font-size: 30px; line-height: 30px;" fill="rgb(0, 0, 0)" dx="47.35" dy="16.25">𓅓</tspan></text></svg></span><span class="hierojax" data-mx="4" style="font-size:36px;color:rgb(0, 0, 0)"><svg width="32" height="39"><text x="0" y="0"><tspan class="hierojax-svg-visual" x="-10.98" y="13.72" style="font-size: 27.44px; line-height: 27.44px;" fill="rgb(0, 0, 0)" dx="12.42" dy="21.20"></tspan><tspan class="hierojax-svg-hidden">𓌍</tspan><tspan class="hierojax-svg-hidden">𓐲</tspan><tspan class="hierojax-svg-sign" x="-3.82" y="7.95" style="font-size: 15.9px; line-height: 15.9px;" fill="rgb(0, 0, 0)" dx="5.26" dy="1.55">𓄣</tspan><tspan class="hierojax-svg-hidden">𓐵</tspan><tspan class="hierojax-svg-sign" x="-7.74" y="8.06" style="font-size: 16.12px; line-height: 16.12px;" fill="rgb(0, 0, 0)" dx="22.46" dy="29.22">𓁹</tspan></text></svg></span></div>
+<blockquote style="margin:0 20px"><span><span id="after" data-after="1">the block after the columns</span></span></blockquote>
+<pre id="out"></pre>
+<script>
+document.fonts.ready.then(() => setTimeout(go, 200));
+function go() {
+  const frs = [...document.querySelectorAll('[data-mx]')], tracked = [...frs, document.querySelector('[style="columns:2"]'), document.getElementById('after')];
+  const orig = frs.map((e) => e.innerHTML);
+  const box = () => tracked.map((e) => { const r = e.getBoundingClientRect(); return Math.round(r.top * 1000) / 1000 + '/' + Math.round(r.height * 1000) / 1000; }).join(' ');
+  const fresh = () => { document.body.style.display = 'none'; void document.body.offsetHeight; document.body.style.display = ''; return box(); };
+  const run = (forceBetween) => {
+    frs.forEach((e) => { e.innerHTML = ''; });
+    void document.body.offsetHeight;
+    frs.forEach((e, i) => { e.innerHTML = orig[i]; if (forceBetween) void document.body.offsetHeight; });
+    const left = box();
+    return { left, fresh: fresh() };
+  };
+  const a = run(true), b = run(false), a2 = run(true), b2 = run(false);
+  document.getElementById('out').textContent =
+    'layout forced between the writes: ' + a.left + '\n  fresh layout of that DOM:       ' + a.fresh +
+    '\nno layout between the writes:    ' + b.left + '\n  fresh layout of that DOM:       ' + b.fresh +
+    '\nforced vs batched, as left: ' + (a.left === b.left ? 'same' : 'DIFFERENT') + '; fresh: ' + (a.fresh === b.fresh ? 'same' : 'DIFFERENT') +
+    '\nthe same two runs again, from the state they left: forced ' + a2.left.split(' ').slice(-2).join(' ') + ', batched ' + b2.left.split(' ').slice(-2).join(' ') +
+    ' (compare with the first two runs)';
+  window.__done = true;
+}
+</script></body></html>

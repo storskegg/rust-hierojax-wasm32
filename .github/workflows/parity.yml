@@ -126,6 +126,9 @@ jobs:
           node pagecheck.mjs --impl ../../build/compat --engines "$ENGINES"
           node ../bench/batchedge.mjs --impl ../../build/compat --engines "$ENGINES"
           node mixedpages.mjs --impl ../../build/compat --engines "$ENGINES" --pages 100
+          case ",$ENGINES," in *,firefox,*)
+            node mixedpages.mjs --impl ../../build/compat --engines firefox --multicol --left-allowance 0.6 --pages 100 ;;
+          esac
       - name: The gate
         if: env.IMPL == 'both'
         run: |

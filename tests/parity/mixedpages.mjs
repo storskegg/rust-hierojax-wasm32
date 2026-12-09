@@ -7,14 +7,22 @@
 // `batchedge`, `realpages`) cannot give: it finds out whether the way a page is written makes
 // any difference to what it looks like.
 //
+//   `--self upstream|impl` compares a build with itself (two fresh loads of the same page; upstream with upstream,
+//   or --impl with --impl) instead of upstream with --impl: the noise floor of the comparison. It also prints the
+//   largest box difference (px) of the left and fresh boxes.
+//
 //   node mixedpages.mjs --impl ../../build/compat [--levers batch,fontwait,forcebatch]
 //                       [--engines chromium,firefox,webkit] [--pages 200] [--seed 1]
-//                       [--max-fragments 24] [--max-codepoints 14] [--trigger-only] [--multicol]
+//                       [--max-fragments 24] [--max-codepoints 14] [--trigger-only] [--multicol [--left-allowance 0.6]]
 //
 // `--multicol` adds a two-column container to the ones the fragments are put in. Firefox lays out a
-// multi-column block differently when it is written by the shim and by upstream (boxes as left, by up
-// to 0.6 px; the DOM, canvases and boxes after a fresh layout are the same), with the shipped shim and
-// with the unchanged one before this milestone, and not at all in Chromium and WebKit; so it is off.
+// multi-column block differently, in 1/60 px steps, depending on when the page is written (DJE-79): upstream polls for
+// the font with timers and writes later than the shim, which waits on a promise, and Firefox's multicol height
+// depends on the layout ticks since the first layout (not on the order of the writes; repro/multicol-reflow.html).
+// Upstream differs from itself on 0.7% of such pages. So with `--multicol` Firefox is gated with
+// `--left-allowance <px>`: an as-left box difference counts only if some coordinate differs by more than that
+// (measured: at most 0.267 px over 2000 pages; the gate uses 0.6), and is reported as a count. The DOM, canvases,
+// log, errors and the boxes after a fresh layout stay exact. Chromium and WebKit show no difference at all.
 //
 // Compared per page: the canonical DOM of the body, each canvas's pixels, the bounding box of
 // every fragment as the page left it and again after a fresh layout of the same DOM, the log and
@@ -46,12 +54,15 @@ const { values: v } = parseArgs({
     detail: { type: 'boolean' },
     save: { type: 'string' },
     multicol: { type: 'boolean' },
+    self: { type: 'string' },
+    'left-allowance': { type: 'string' },
   },
 });
 if (!v.impl) {
   console.error('usage: node mixedpages.mjs --impl <dir> [--levers a,b] [--engines ...] [--pages N] [--seed S]');
   process.exit(2);
 }
+const allowance = v['left-allowance'] != null ? Number(v['left-allowance']) : null;
 const impl = v.levers != null || v.init != null ? requireTestBuild(v.impl) : v.impl;
 
 const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
@@ -190,11 +201,22 @@ for (const engine of v.engines.split(',')) {
   const diffs = { dom: 0, canvases: 0, left: 0, fresh: 0, log: 0, errors: 0 };
   const shown = [];
   let leftStale = 0;
+  const maxDelta = { left: 0, fresh: 0 };
+  let withinAllowance = 0;
   for (const seed of seeds) {
     const html = makePage(seed);
     if (v.save) fs.writeFileSync(v.save, html);
-    const a = await run(browser, 'upstream', null, html);
-    const b = await run(browser, impl, v.levers, html, v.init);
+    // The two sides of the comparison: upstream and --impl, or (--self) one build twice.
+    const upstreamSide = { impl: 'upstream', levers: null, init: undefined };
+    const implSide = { impl, levers: v.levers, init: v.init };
+    const sideA = v.self === 'upstream' ? upstreamSide : v.self === 'impl' ? implSide : upstreamSide;
+    const sideB = v.self === 'upstream' ? upstreamSide : implSide;
+    const a = await run(browser, sideA.impl, sideA.levers, html, sideA.init);
+    const b = await run(browser, sideB.impl, sideB.levers, html, sideB.init);
+    for (const k of ['left', 'fresh']) {
+      if (a[k].length !== b[k].length) { maxDelta[k] = Infinity; continue; }
+      for (let i = 0; i < a[k].length; i++) for (let j = 0; j < 4; j++) maxDelta[k] = Math.max(maxDelta[k], Math.abs(a[k][i][j] - b[k][i][j]));
+    }
     stats.pages++;
     stats.fragments += a.left.length;
     const hasDom = /data-type="(?!canvas|svg)[^"]*"/.test(html), hasSep = /data-separated="true"/.test(html);
@@ -204,7 +226,12 @@ for (const engine of v.engines.split(',')) {
     if (a.dom !== b.dom) bad1.push('dom');
     if (JSON.stringify(a.canvases) !== JSON.stringify(b.canvases)) bad1.push('canvases');
     if (JSON.stringify(a.fresh) !== JSON.stringify(b.fresh)) bad1.push('fresh');
-    if (!v['ignore-boxes'] && JSON.stringify(a.left) !== JSON.stringify(b.left)) bad1.push('left');
+    if (!v['ignore-boxes'] && JSON.stringify(a.left) !== JSON.stringify(b.left)) {
+      const within = allowance != null && a.left.length === b.left.length
+        && a.left.every((r, k) => r.every((x, j) => Math.abs(x - b.left[k][j]) <= allowance));
+      if (within) withinAllowance++;
+      else bad1.push('left');
+    }
     if (JSON.stringify(norm(a.log)) !== JSON.stringify(norm(b.log))) bad1.push('log');
     if (JSON.stringify(a.errors) !== JSON.stringify(b.errors)) bad1.push('errors');
     for (const k of bad1) diffs[k]++;
@@ -220,6 +247,8 @@ for (const engine of v.engines.split(',')) {
   }
   await browser.close();
   console.log(`${engine.padEnd(9)} ${stats.pages} pages, ${stats.fragments} fragments (${stats.domSepPages} pages with a dom and a separated fragment; upstream's own boxes differ from a fresh layout on ${leftStale}): `
+    + `max box delta ${JSON.stringify(maxDelta)} `
+    + (allowance != null ? `(${withinAllowance} pages with as-left boxes different but within ${allowance} px, not counted) ` : '')
     + (Object.values(diffs).some(Boolean) ? 'DIFFERENT ' + JSON.stringify(diffs) : 'no differences'));
 }
 console.log(bad ? `${bad} pages differ` : 'no differences');
