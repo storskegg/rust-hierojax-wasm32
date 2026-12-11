@@ -1,0 +1,150 @@
+{
+ "id": "20261211T181735-emulator-chrome",
+ "label": "emulator-chrome",
+ "startedAt": "2026-12-11T18:17:34.749Z",
+ "search": "?label=emulator-chrome&id=20261211T181735-emulator-chrome",
+ "env": {
+  "userAgent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/113.0.0.0 Mobile Safari/537.36",
+  "platform": "Linux armv81",
+  "userAgentData": {
+   "brands": [
+    {
+     "brand": "Google Chrome",
+     "version": "113"
+    },
+    {
+     "brand": "Chromium",
+     "version": "113"
+    },
+    {
+     "brand": "Not-A.Brand",
+     "version": "24"
+    }
+   ],
+   "mobile": true,
+   "platform": "Android"
+  },
+  "devicePixelRatio": 3.5,
+  "screen": [
+   412,
+   892
+  ],
+  "inner": [
+   412,
+   771
+  ],
+  "hardwareConcurrency": 4,
+  "touchPoints": 5,
+  "language": "en-US",
+  "hieroxideEngine": "blink"
+ },
+ "errors": [],
+ "parity": {
+  "fragments": 2500,
+  "corpusTotal": 19756,
+  "corpusSha256": "446d4499d00592a2d30e39b5d8e96fb1bf1080bfe98c9819f8be5ea5316ef5f5",
+  "identical": 2500,
+  "differing": 0,
+  "allowlisted": 0,
+  "open": 0,
+  "maxRectDiff": 0,
+  "fields": {},
+  "firstDiffs": [],
+  "engine": "blink",
+  "seconds": 12.9
+ },
+ "golden": {
+  "fragments": 19756,
+  "expectedAll": "2f6cec8bf973a3e1",
+  "expectedDigest": "2aaa73e7d4f0260f",
+  "digest": "2aaa73e7d4f0260f",
+  "digestOk": true,
+  "differ": 0,
+  "firstDiffs": [],
+  "all": "2f6cec8bf973a3e1",
+  "allOk": true,
+  "ok": true,
+  "seconds": 12.2
+ },
+ "paths": {
+  "blocks": [
+   {
+    "id": "demo-00000",
+    "renderOk": true,
+    "svgChars": 2713,
+    "paths": 6,
+    "width": 19.7,
+    "height": 16,
+    "drawn": true
+   },
+   {
+    "id": "testsuite-00750",
+    "renderOk": true,
+    "svgChars": 1998,
+    "paths": 1,
+    "width": 16,
+    "height": 16,
+    "drawn": true
+   },
+   {
+    "id": "demo-00006",
+    "renderOk": true,
+    "svgChars": 3501,
+    "paths": 8,
+    "width": 19.7,
+    "height": 16,
+    "drawn": true
+   },
+   {
+    "id": "testsuite-00004",
+    "renderOk": true,
+    "svgChars": 1881,
+    "paths": 1,
+    "width": 16,
+    "height": 16,
+    "drawn": true
+   },
+   {
+    "id": "testsuite-00005",
+    "renderOk": true,
+    "svgChars": 1881,
+    "paths": 1,
+    "width": 16,
+    "height": 16,
+    "drawn": true
+   }
+  ],
+  "ok": true,
+  "consoleErrors": []
+ },
+ "speed": {
+  "fragments": 300,
+  "reps": 5,
+  "unit": "ms, median per round: call + layout",
+  "upstream": {
+   "total": 532.2,
+   "call": 531.5,
+   "layout": 0.4,
+   "min": 524.7,
+   "max": 567
+  },
+  "compat": {
+   "total": 237.4,
+   "call": 163.1,
+   "layout": 74.3,
+   "min": 223.8,
+   "max": 272.2
+  },
+  "consistent": {
+   "total": 131.4,
+   "call": 71.8,
+   "layout": 62,
+   "min": 115.3,
+   "max": 144
+  },
+  "compatVsUpstream": 0.446,
+  "consistentVsUpstream": 0.247
+ },
+ "seconds": 31.2,
+ "finishedAt": "2026-12-11T18:18:05.990Z"
+}
