@@ -55,6 +55,8 @@ All of these serve on `localhost`; none sends anything off the machine.
   its own automation window and leaves your Safari alone. It needs Safari's "Allow remote automation"
   (Safari Settings > Developer), which `safaridriver --enable` turns on and which needs sudo: the script
   does not do it and prints safaridriver's message instead. By hand: open the page in Safari.
+  On this Mac remote automation is on (since 2026-12-11). Last run: Safari 27.2, all checks pass
+  (`reports/2026-12-11-mac-safari.md`).
 - **iOS Simulator.** `node tests/devices/run.mjs ios` boots an available iPhone simulator if none is booted
   and runs `xcrun simctl openurl`. The simulator shares the Mac's network, so `localhost` is the Mac. It needs an
   iOS simulator runtime installed (`xcrun simctl list runtimes`; Xcode > Settings > Components).
