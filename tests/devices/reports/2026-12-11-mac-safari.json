@@ -1,0 +1,133 @@
+{
+ "id": "20261211T190348-mac-safari",
+ "label": "mac-safari",
+ "startedAt": "2026-12-11T19:03:49.260Z",
+ "search": "?label=mac-safari&id=20261211T190348-mac-safari",
+ "env": {
+  "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15",
+  "platform": "MacIntel",
+  "userAgentData": null,
+  "devicePixelRatio": 2,
+  "screen": [
+   1800,
+   1169
+  ],
+  "inner": [
+   800,
+   600
+  ],
+  "hardwareConcurrency": 8,
+  "touchPoints": 0,
+  "language": "en-US",
+  "hieroxideEngine": "webkit"
+ },
+ "errors": [],
+ "parity": {
+  "fragments": 2500,
+  "corpusTotal": 19756,
+  "corpusSha256": "446d4499d00592a2d30e39b5d8e96fb1bf1080bfe98c9819f8be5ea5316ef5f5",
+  "identical": 2500,
+  "differing": 0,
+  "allowlisted": 0,
+  "open": 0,
+  "maxRectDiff": 0,
+  "fields": {},
+  "firstDiffs": [],
+  "engine": "webkit",
+  "seconds": 8.8
+ },
+ "golden": {
+  "fragments": 19756,
+  "expectedAll": "2f6cec8bf973a3e1",
+  "expectedDigest": "2aaa73e7d4f0260f",
+  "digest": "2aaa73e7d4f0260f",
+  "digestOk": true,
+  "differ": 0,
+  "firstDiffs": [],
+  "all": "2f6cec8bf973a3e1",
+  "allOk": true,
+  "ok": true,
+  "seconds": 9.4
+ },
+ "paths": {
+  "blocks": [
+   {
+    "id": "demo-00000",
+    "renderOk": true,
+    "svgChars": 2713,
+    "paths": 6,
+    "width": 19.7,
+    "height": 16,
+    "drawn": true
+   },
+   {
+    "id": "testsuite-00750",
+    "renderOk": true,
+    "svgChars": 1998,
+    "paths": 1,
+    "width": 16,
+    "height": 16,
+    "drawn": true
+   },
+   {
+    "id": "demo-00006",
+    "renderOk": true,
+    "svgChars": 3501,
+    "paths": 8,
+    "width": 19.7,
+    "height": 16,
+    "drawn": true
+   },
+   {
+    "id": "testsuite-00004",
+    "renderOk": true,
+    "svgChars": 1881,
+    "paths": 1,
+    "width": 16,
+    "height": 16,
+    "drawn": true
+   },
+   {
+    "id": "testsuite-00005",
+    "renderOk": true,
+    "svgChars": 1881,
+    "paths": 1,
+    "width": 16,
+    "height": 16,
+    "drawn": true
+   }
+  ],
+  "ok": true,
+  "consoleErrors": []
+ },
+ "speed": {
+  "fragments": 300,
+  "reps": 5,
+  "unit": "ms, median per round: call + layout",
+  "upstream": {
+   "total": 345,
+   "call": 345,
+   "layout": 0,
+   "min": 335,
+   "max": 348
+  },
+  "compat": {
+   "total": 243,
+   "call": 222,
+   "layout": 20,
+   "min": 240,
+   "max": 251
+  },
+  "consistent": {
+   "total": 64,
+   "call": 43,
+   "layout": 21,
+   "min": 62,
+   "max": 85
+  },
+  "compatVsUpstream": 0.7040000000000001,
+  "consistentVsUpstream": 0.18600000000000003
+ },
+ "seconds": 22.2,
+ "finishedAt": "2026-12-11T19:04:11.487Z"
+}
