@@ -4,6 +4,17 @@ Consistent mode's output counts as API: any change to a reference file in `tests
 listed here, and is a versioned change. Compat mode has no entries, because it has one rule: it
 does what upstream does.
 
+## 0.2.4 (2026-12-13)
+
+No change of output.
+
+- `hieroxide-outline` no longer uses `ttf-parser` (unmaintained, RUSTSEC-2026-0192), even as a test dependency. Its font
+  tests now hold `font.rs` to a frozen digest of the font, in `crates/hieroxide-outline/tests/data/newgardiner-digest.txt`.
+- Firefox's multi-column pages are checked by the parity tests, with an allowance of 0.6 px on boxes placed by the
+  as-left rule (`tests/parity/mixedpages.mjs --multicol`).
+- Device parity reports, all matching upstream on every check: Safari on the Mac, Mobile Safari in the iOS Simulator,
+  Chrome in the Android emulator, and Vanadium on a Pixel (`tests/devices/reports/`).
+
 ## 0.2.3 (2026-11-21)
 
 The first release with the changes listed under 0.2.2. The compat size limit is 72,250 B (see `tools/size-limits.json`):

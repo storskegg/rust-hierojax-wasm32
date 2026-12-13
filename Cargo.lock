@@ -56,7 +56,7 @@ dependencies = [
 
 [[package]]
 name = "hieroxide"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "flate2",
  "hieroxide-core",
@@ -65,7 +65,7 @@ dependencies = [
 
 [[package]]
 name = "hieroxide-cli"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "flate2",
  "hieroxide",
@@ -73,11 +73,11 @@ dependencies = [
 
 [[package]]
 name = "hieroxide-core"
-version = "0.2.3"
+version = "0.2.4"
 
 [[package]]
 name = "hieroxide-outline"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "flate2",
  "hieroxide-core",
@@ -86,7 +86,7 @@ dependencies = [
 
 [[package]]
 name = "hieroxide-tables"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "lazy_static",
  "phf",
@@ -96,7 +96,7 @@ dependencies = [
 
 [[package]]
 name = "hieroxide-wasm"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "hieroxide-core",
  "wasm-bindgen",
@@ -104,7 +104,7 @@ dependencies = [
 
 [[package]]
 name = "hieroxide-wasm-outline"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "hieroxide-core",
  "hieroxide-outline",
