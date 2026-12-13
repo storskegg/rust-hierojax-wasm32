@@ -10,4 +10,3 @@ Team rules: ~/.claude-shared/inkhk3/notes/decisions.md; it wins where this file 
 - `CHANGELOG.md` is the changelog.
 - `gh` has no default repository here, and the repo has an `upstream` remote. Always pass `--repo storskegg/rust-hierojax-wasm32`.
 - Never run `tests/paths/selection.mjs` with `--clipboard`. It replaces the real clipboard.
-- Never contact Dr Nederhof or the upstream project.
