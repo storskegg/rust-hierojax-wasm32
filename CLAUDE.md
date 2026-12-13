@@ -1,9 +1,13 @@
-# Rules for every session and junior in this repo
+# Hieroxide
 
-## Tracking: Linear only
-- All work is tracked in Linear: workspace "Djed Works, LLC", team DJE (https://linear.app/djedworks).
-- Refer only to Linear cards (`DJE-<n>`). Never refer to this repo's GitHub issues: they are retired. Outside projects' issues may be linked from a card.
-- Every piece of work has a card before it starts. New cards are made only by JEFE, the orchestrator and PMO manager. Ask JEFE for one; never open a GitHub issue or create a card yourself.
-- Feedback and dev notes go to JEFE, who turns them into cards.
-- Branches are named `dje-<n>-<short-slug>`, and commit subjects and PR titles start with `DJE-<n>: `, so Linear links them.
-- Leads keep their own cards' state current, with a short comment on progress or blockers. Juniors never touch Linear, but their branches follow the same naming.
+Team rules: ~/.claude-shared/inkhk3/notes/decisions.md; it wins where this file disagrees.
+
+## Repo facts
+- A Rust/WebAssembly port of hierojax by Dr Mark-Jan Nederhof. This is a public fork, GPL-3.0-only.
+- `docs/` and `src/` are upstream's files. Only read them, never edit them. The parity tests compare against them.
+- `crates/` holds the Rust crates. `tools/` holds the build, size and release scripts.
+- `tests/` holds the test suites. `tests/README.md` describes each suite, the release order and the size limits.
+- `CHANGELOG.md` is the changelog.
+- `gh` has no default repository here, and the repo has an `upstream` remote. Always pass `--repo storskegg/rust-hierojax-wasm32`.
+- Never run `tests/paths/selection.mjs` with `--clipboard`. It replaces the real clipboard.
+- Never contact Dr Nederhof or the upstream project.
