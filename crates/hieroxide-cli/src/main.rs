@@ -404,7 +404,7 @@ fn fill_file(engine: &mut Engine, s: &Settings, file: &str, output: Option<&str>
     match result {
         Ok((out, warnings)) => {
             for w in warnings {
-                eprintln!("hieroxide: {}:{}: warning: {}", esc(file), w.line, w.message);
+                eprintln!("hieroxide: {}:{}: warning: {}", esc(file), w.line, esc(&w.message));
             }
             for (line, missing) in lacking {
                 eprintln!("hieroxide: {}:{line}: warning: {}", esc(file), missing_message(&missing));
@@ -429,7 +429,7 @@ fn fill_file(engine: &mut Engine, s: &Settings, file: &str, output: Option<&str>
         }
         Err(errors) => {
             for e in &errors {
-                eprintln!("hieroxide: {}:{}: {}", esc(file), e.line, e.message);
+                eprintln!("hieroxide: {}:{}: {}", esc(file), e.line, esc(&e.message));
             }
             eprintln!("hieroxide: {} problem(s); nothing was written", errors.len());
             ExitCode::from(1)
