@@ -319,7 +319,7 @@ impl<'a> Lexer<'a> {
         let mut k = 0;
         let end = loop {
             match lower[k..].find(&pat) {
-                None => return err(line, format!("<{name}> is never closed")),
+                None => return err(line, format!("<{}> is never closed", crate::esc(name))),
                 Some(p) => {
                     let e = k + p;
                     match lower.as_bytes().get(e + pat.len()) {
@@ -456,7 +456,7 @@ pub fn scan(html: &str) -> Res<Scan> {
         }
         let line = lx.line(tag.start);
         if tag.name != "span" {
-            out.warnings.push(Error { line, message: format!("<{}> has the class hierojax, and only spans are filled: left as it is", tag.name) });
+            out.warnings.push(Error { line, message: format!("<{}> has the class hierojax, and only spans are filled: left as it is", crate::esc(&tag.name)) });
             continue;
         }
         if tag.slash {
@@ -498,7 +498,7 @@ fn read_span(lx: &mut Lexer, open: &Tag, line: usize) -> Res<Found> {
                     return err(tl, format!("a span with the class hierojax inside the one on line {line}"));
                 }
                 if lx.foreign == 0 && RAW.contains(&t.name.as_str()) {
-                    return err(tl, format!("<{}> inside the span on line {line}: it is not a fragment", t.name));
+                    return err(tl, format!("<{}> inside the span on line {line}: it is not a fragment", crate::esc(&t.name)));
                 }
                 markup = true;
                 if let (None, Some(a)) = (&data_text, t.attrs.iter().find(|a| a.name == "data-text")) {
@@ -513,10 +513,10 @@ fn read_span(lx: &mut Lexer, open: &Tag, line: usize) -> Res<Found> {
                     stack.pop();
                 }
                 Some(top) => {
-                    return err(lx.line(start), format!("</{name}> where </{top}> was expected, inside the span on line {line} (this tool does not guess at implied end tags)"));
+                    return err(lx.line(start), format!("</{}> where </{}> was expected, inside the span on line {line} (this tool does not guess at implied end tags)", crate::esc(&name), crate::esc(top)));
                 }
                 None if name == "span" => break (start, end),
-                None => return err(lx.line(start), format!("</{name}> with nothing open inside the span on line {line}")),
+                None => return err(lx.line(start), format!("</{}> with nothing open inside the span on line {line}", crate::esc(&name))),
             },
         }
     };
