@@ -87,6 +87,12 @@ jobs:
         run: |
           rustup toolchain install "$RUST_VERSION" --profile minimal
           rustup default "$RUST_VERSION"
+      # MSVC stamps the link time and a random PDB GUID into hieroxide.exe; /Brepro makes them a hash of the output.
+      # Through RUSTFLAGS, which tools/remap.mjs keeps: it sets CARGO_ENCODED_RUSTFLAGS, which would shadow both
+      # CARGO_TARGET_*_RUSTFLAGS and a [target] rustflags in .cargo/config.toml. Only the Windows row sets it.
+      - name: Reproducible MSVC link (Windows only)
+        if: runner.os == 'Windows'
+        run: echo "RUSTFLAGS=-C link-arg=/Brepro" >> "$GITHUB_ENV"
       - name: Build the CLI
         run: |
           if [ "$GITHUB_REF_TYPE" = tag ]; then tag="--tag $GITHUB_REF_NAME"; fi
