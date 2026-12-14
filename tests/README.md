@@ -598,8 +598,10 @@ cli`); `draft` (downloads the artifacts, writes `SHA256SUMS` and runs `gh releas
 `storskegg/rust-hierojax-wasm32`). The release is a draft, named after the tag: look at it, then publish it by hand. A manual run is a dry run: its
 draft is `dryrun-v<version>-<run id>`, titled "DRY RUN, do not publish", on the commit it ran on; delete it afterwards. To release: bump the versions in the crates, update `CHANGELOG.md` and commit. Then, on that commit, run
 `node tools/release.mjs --only web --tag v<version>` and see the golden workflow pass: the crate version changes the
-compat size by about 130 B, so the size check has to run after the bump, as CI's will. Only then tag `v<version>` and push
-the tag. A pushed tag is never moved: if its release fails, the fix goes out under the next version.
+compat size by about 130 B, so the size check has to run after the bump, as CI's will. Build with the same wasm-opt as CI
+(binaryen `version_133`, first on `PATH`; `wasm-opt --version` says which), and before tagging compare the sha256 of the four local
+web zips in `dist/` with the same files of the CI draft (a manual run of the workflow on that commit): they must be identical.
+Only then tag `v<version>` and push the tag. A pushed tag is never moved: if its release fails, the fix goes out under the next version.
 
 ## `jsnum`: `tests/jsnum/` and `crates/hieroxide-core/src/jsnum.rs`
 
