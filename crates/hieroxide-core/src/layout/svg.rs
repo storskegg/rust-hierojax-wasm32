@@ -108,12 +108,28 @@ fn push_font_style(out: &mut String, size: &str) {
     }
 }
 
+/// Appends `value` as the inside of a quoted CSS string: the characters that could end the
+/// string, the `url()`, or the `<style>` element, and the control characters, are written as
+/// `\` and the lowercase hex code point and one space (so a hex digit after it is not taken in).
+/// U+0000 is written as U+FFFD, as CSS reads it.
+fn push_css_escaped(out: &mut String, value: &str) {
+    for c in value.chars() {
+        match c {
+            '\'' | '"' | '\\' | '<' | '>' | '(' | ')' | '&' | '\u{0}'..='\u{1f}' | '\u{7f}' => {
+                let cp = if c == '\u{0}' { 0xfffd } else { c as u32 };
+                out.push_str(&format!("\\{cp:x} "));
+            }
+            _ => out.push(c),
+        }
+    }
+}
+
 /// `PrintedSVG.internalCSS()`.
 pub(super) fn internal_css(font: &str, format: &str) -> String {
     let mut s = String::from("\n@font-face {\n\tfont-family: 'NewGardiner';\n\tsrc: url('");
-    s.push_str(font);
+    push_css_escaped(&mut s, font);
     s.push_str("') format('");
-    s.push_str(format);
+    push_css_escaped(&mut s, format);
     s.push_str(
         "');\n}\n\
 .hierojax-svg-sign {\n\tfont-family: NewGardiner;\n}\n\
@@ -420,4 +436,54 @@ pub fn print_svg_partial<Ra: Raster, D: DocIds>(
         }
     }
     (SvgOutput { markup, logs: p.logs }, failure)
+}
+
+#[cfg(test)]
+mod css_tests {
+    use super::internal_css;
+
+    /// The `src:` declaration of the `@font-face`.
+    fn src(css: &str) -> &str {
+        let start = css.find("\tsrc: ").unwrap() + "\tsrc: ".len();
+        let end = css[start..].find(";\n}").unwrap() + start;
+        &css[start..end]
+    }
+
+    #[test]
+    fn an_ordinary_font_is_written_as_before() {
+        let css = internal_css("fonts/NewGardiner.otf?v=1.2#x", "opentype");
+        assert_eq!(src(&css), "url('fonts/NewGardiner.otf?v=1.2#x') format('opentype')");
+        assert!(css.starts_with("\n@font-face {\n\tfont-family: 'NewGardiner';\n\tsrc: url('"));
+        assert!(css.ends_with("user-select: all;\n}"));
+    }
+
+    #[test]
+    fn the_url_is_escaped() {
+        let css = internal_css("x</style>'a)&\nb\"\\(\u{7f}\u{1}c", "opentype");
+        assert_eq!(
+            src(&css),
+            "url('x\\3c /style\\3e \\27 a\\29 \\26 \\a b\\22 \\5c \\28 \\7f \\1 c') format('opentype')"
+        );
+        let inner = &src(&css)["url('".len()..src(&css).find("') format(").unwrap()];
+        for c in ['<', '>', '\'', ')', '(', '&', '\n', '"', '\u{7f}', '\u{1}'] {
+            assert!(!inner.contains(c), "{c:?} in {inner}");
+        }
+    }
+
+    #[test]
+    fn the_format_is_escaped() {
+        let css = internal_css("f.otf", "x</style>'a)&\nb");
+        assert_eq!(src(&css), "url('f.otf') format('x\\3c /style\\3e \\27 a\\29 \\26 \\a b')");
+        let inner = &src(&css)[src(&css).find("format('").unwrap() + "format('".len()..];
+        let inner = inner.strip_suffix("')").unwrap();
+        for c in ['<', '>', '\'', ')', '&', '\n'] {
+            assert!(!inner.contains(c), "{c:?} in {inner}");
+        }
+    }
+
+    #[test]
+    fn nul_is_the_replacement_character() {
+        let css = internal_css("a\u{0}b", "opentype");
+        assert_eq!(src(&css), "url('a\\fffd b') format('opentype')");
+    }
 }

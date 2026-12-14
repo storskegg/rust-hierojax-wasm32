@@ -555,6 +555,16 @@ fn fill_warns_about_a_missing_sign_and_strict_stops() {
 }
 
 #[test]
+fn the_standalone_font_url_is_escaped_in_the_style() {
+    let f = font_arg();
+    let out = run(&["render", "--font", &f, "--kind", "text", "--standalone-font", "a</style>'b)&\nc.otf", LINE], None);
+    assert_eq!(out.status.code(), Some(0));
+    let svg = String::from_utf8(out.stdout).unwrap();
+    assert!(svg.contains("src: url('a\\3c /style\\3e \\27 b\\29 \\26 \\a c.otf') format('opentype');"), "{svg}");
+    assert_eq!(svg.matches("</style>").count(), 1, "{svg}");
+}
+
+#[test]
 fn a_tag_name_with_controls_is_written_out_in_a_fill_message() {
     let out = fill(&[], "<p>\n<x\u{1b}[2J\u{202e}y class=\"hierojax\">a</x\u{1b}[2J\u{202e}y>\n</p>".as_bytes());
     assert_eq!(out.status.code(), Some(0));
