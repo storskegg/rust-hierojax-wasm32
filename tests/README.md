@@ -599,9 +599,13 @@ cli`); `draft` (downloads the artifacts, writes `SHA256SUMS` and runs `gh releas
 draft is `dryrun-v<version>-<run id>`, titled "DRY RUN, do not publish", on the commit it ran on; delete it afterwards. To release: bump the versions in the crates, update `CHANGELOG.md` and commit. Then, on that commit, run
 `node tools/release.mjs --only web --tag v<version>` and see the golden workflow pass: the crate version changes the
 compat size by about 130 B, so the size check has to run after the bump, as CI's will. Build with the same wasm-opt as CI
-(binaryen `version_133`, first on `PATH`; `wasm-opt --version` says which), and before tagging compare the sha256 of the four local
-web zips in `dist/` with the same files of the CI draft (a manual run of the workflow on that commit): they must be identical.
-Only then tag `v<version>` and push the tag. A pushed tag is never moved: if its release fails, the fix goes out under the next version.
+(binaryen `version_133`, first on `PATH`; `wasm-opt --version` says which; it is hash-checked: sha256
+`ad66da82ac13f163e424b1643f16c6dfcccc98b5966296b43e52d3cab04f84a8`, from `binaryen-version_133-arm64-macos.tar.gz` of the
+WebAssembly/binaryen release `version_133`, kept at `~/.local/opt/binaryen-version_133`; re-check it with `shasum -a 256 -c` in its
+`download/`), and before tagging compare the sha256 of the four local web zips in `dist/` with the same files of the CI draft (a manual
+run of the workflow on that commit) with `node tools/compare-release.mjs --release dryrun-v<version>-<run id> --only '*.zip'`: they
+must be identical (it exits non-zero on a mismatch or a missing file). Only then tag `v<version>` and push the tag. A pushed tag is never moved: if its release fails, the fix goes out under the next version.
+After the tag, run the same command against the tag's draft (`--release v<version> --only '*.zip'`), and for the CLI archives `node tools/compare-release.mjs --release dryrun-v<version>-<run id> --against v<version> --only 'hieroxide-[0-9]*'`; until the Windows link is made deterministic, a difference in the Windows archive alone is expected.
 
 ## `jsnum`: `tests/jsnum/` and `crates/hieroxide-core/src/jsnum.rs`
 
