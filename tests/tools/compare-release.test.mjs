@@ -115,3 +115,30 @@ test('bad arguments exit 2', () => {
   assert.equal(run(['--against', 'b'], []).code, 2);
   assert.equal(run(['--bogus'], []).code, 2);
 });
+
+// The asset list of the real v0.2.5 release: the draft has five .zip files, but a local web build has four.
+test('v0.2.5 asset names: the web-zip --only of the README passes, plain *.zip does not', () => {
+  const names = [
+    'hierojax-compat-0.2.5.zip',
+    'hierojax-compat-embedded-0.2.5.zip',
+    'hieroxide-0.2.5-aarch64-apple-darwin.tar.gz',
+    'hieroxide-0.2.5-x86_64-apple-darwin.tar.gz',
+    'hieroxide-0.2.5-x86_64-pc-windows-msvc.zip',
+    'hieroxide-0.2.5-x86_64-unknown-linux-gnu.tar.gz',
+    'hieroxide-js-0.2.5.zip',
+    'hieroxide-js-paths-0.2.5.zip',
+    'SHA256SUMS',
+  ];
+  const web = names.filter((n) => /^hi(erojax-compat|eroxide-js)-.*\.zip$/.test(n));
+  assert.equal(web.length, 4);
+  for (const n of web) fs.writeFileSync(path.join(dir, 'dist', n), n);
+  const rel = [release('dryrun-v0.2.5-1', names.map((n) => asset(n, sha(n))))];
+  const args = ['--release', 'dryrun-v0.2.5-1', '--files', 'dist/hi*-0.2.5.zip,dist/hi*-*-0.2.5.zip'];
+  const only = 'hierojax-compat-*.zip,hieroxide-js-*.zip';
+  const ok = run([...args, '--only', only], rel);
+  assert.equal(ok.code, 0, ok.lines.join('\n'));
+  assert.equal(ok.lines.length, 4);
+  const plain = run([...args, '--only', '*.zip'], rel);
+  assert.equal(plain.code, 1);
+  assert.ok(plain.lines.some((l) => /^missing\s+hieroxide-0\.2\.5-x86_64-pc-windows-msvc\.zip.*not in local/.test(l)));
+});

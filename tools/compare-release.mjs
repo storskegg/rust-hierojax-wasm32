@@ -4,16 +4,17 @@
 // after tagging that the tag's draft and the dry run agree. Nothing is downloaded: a release's digests are the
 // `.digest` fields (`sha256:<hex>`) that `gh api` reports for its assets.
 //
-//   node tools/compare-release.mjs --sums <SHA256SUMS> [--files <list>] [--only <glob>]
-//   node tools/compare-release.mjs --release <tag> [--files <list>] [--only <glob>]
-//   node tools/compare-release.mjs --release <tagA> --against <tagB> [--only <glob>]
+//   node tools/compare-release.mjs --sums <SHA256SUMS> [--files <list>] [--only <globs>]
+//   node tools/compare-release.mjs --release <tag> [--files <list>] [--only <globs>]
+//   node tools/compare-release.mjs --release <tagA> --against <tagB> [--only <globs>]
 //
 //   --sums      local files against a SHA256SUMS file.
 //   --release   local files against the assets of the release or draft with this `tag_name` (a dry run's draft
 //               is `dryrun-v<version>-<run id>`). With --against: the assets of two releases against each other.
 //   --files     the local files: comma-separated paths or globs (`*`, `?`, `[0-9]` in the file name). Default
 //               `dist/*.zip`. Not used with --against.
-//   --only      keep only the files whose name matches this glob, on both sides (for example `*.zip`).
+//   --only      keep only the files whose name matches one of these globs (comma-separated), on both sides. A release
+//               draft also has the Windows CLI zip, so the web zips are `hierojax-compat-*.zip,hieroxide-js-*.zip`.
 //
 // One line per file: match, MISMATCH, or missing on one side. Exit 0 when every file compared matches, 1 when
 // any file differs or is missing from either side, 2 for bad arguments, a bad SHA256SUMS line, or a gh failure.
@@ -110,8 +111,8 @@ export function releaseDigests(releases, tag) {
 // Compares two name -> hex maps. A null hex is a file with no digest, which never matches. Returns the lines
 // and whether everything matched.
 export function compare(left, right, leftLabel, rightLabel, only) {
-  const keep = only ? globToRegExp(only) : null;
-  const names = [...new Set([...left.keys(), ...right.keys()])].filter((n) => !keep || keep.test(n)).sort();
+  const keep = only ? only.split(',').map((g) => globToRegExp(g.trim())) : null;
+  const names = [...new Set([...left.keys(), ...right.keys()])].filter((n) => !keep || keep.some((re) => re.test(n))).sort();
   const lines = [];
   let ok = names.length > 0;
   for (const n of names) {
@@ -129,7 +130,7 @@ export function compare(left, right, leftLabel, rightLabel, only) {
   return { lines, ok };
 }
 
-const HELP = `usage: node tools/compare-release.mjs --sums <file> | --release <tag> [--against <tag>] [--files <list>] [--only <glob>]`;
+const HELP = `usage: node tools/compare-release.mjs --sums <file> | --release <tag> [--against <tag>] [--files <list>] [--only <globs>]`;
 
 // Returns the exit code; `io.releases()` and `io.out` can be replaced (the tests do).
 export function main(argv, io = {}) {
