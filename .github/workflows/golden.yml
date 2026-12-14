@@ -17,12 +17,15 @@ on:
         required: false
         default: chromium,firefox,webkit
 
+permissions:
+  contents: read
+
 jobs:
   native:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Rust toolchain (as rust-toolchain.toml)
         run: rustup toolchain install 1.99.1 --profile minimal
       - run: cargo test -p hieroxide-outline
@@ -40,15 +43,15 @@ jobs:
       WASM_BINDGEN_VERSION: 0.2.130
       BINARYEN_VERSION: version_133
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24.22.2
       - name: Rust toolchain
         run: |
           rustup toolchain install "$RUST_VERSION" --profile minimal --target wasm32-unknown-unknown
           rustup default "$RUST_VERSION"
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
@@ -82,8 +85,8 @@ jobs:
     env:
       ENGINES: ${{ inputs.engines }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24.22.2
       - name: Rust toolchain (as rust-toolchain.toml)
@@ -100,7 +103,7 @@ jobs:
       - run: node tests/golden/engines.mjs --engines "$ENGINES" --report golden-linux.json
       - if: contains(inputs.engines, 'firefox')
         run: node tests/golden/engines.mjs --engines firefox --sizes 40 --prefs '{"privacy.resistFingerprinting":true}'
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: golden-linux
