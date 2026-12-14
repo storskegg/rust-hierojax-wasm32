@@ -114,17 +114,38 @@ struct Settings {
     strict: bool,
 }
 
+/// `text` with the control characters that a terminal acts on written as `\u{XX}` (lowercase hex): C0 (tab
+/// included), DEL, C1, and the bidi controls. Everything else is as it is. For text that comes from an
+/// input, an options file, an argument or a file name, in a message for the terminal.
+pub(crate) fn esc(text: &str) -> std::borrow::Cow<'_, str> {
+    let bad = |c: char| {
+        matches!(c, '\u{0}'..='\u{1f}' | '\u{7f}'..='\u{9f}' | '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+    };
+    if !text.chars().any(bad) {
+        return std::borrow::Cow::Borrowed(text);
+    }
+    let mut out = String::with_capacity(text.len() + 8);
+    for c in text.chars() {
+        if bad(c) {
+            out.push_str(&format!("\\u{{{:x}}}", c as u32));
+        } else {
+            out.push(c);
+        }
+    }
+    std::borrow::Cow::Owned(out)
+}
+
 fn usage(msg: &str) -> ExitCode {
     eprintln!("hieroxide: {msg}\nTry 'hieroxide render --help'.");
     ExitCode::from(2)
 }
 
 fn positive(name: &str, x: f64) -> Result<f64, String> {
-    if x.is_finite() && x > 0.0 { Ok(x) } else { Err(format!("{name} needs a positive number")) }
+    if x.is_finite() && x > 0.0 { Ok(x) } else { Err(format!("{} needs a positive number", esc(name))) }
 }
 
 fn parse_f64(name: &str, v: &str) -> Result<f64, String> {
-    v.parse::<f64>().map_err(|_| format!("{name} needs a positive number, not '{v}'")).and_then(|x| positive(name, x))
+    v.parse::<f64>().map_err(|_| format!("{} needs a positive number, not '{}'", esc(name), esc(v))).and_then(|x| positive(name, x))
 }
 
 fn kind_of(v: &str) -> Result<SvgKind, String> {
@@ -132,7 +153,7 @@ fn kind_of(v: &str) -> Result<SvgKind, String> {
         "paths" => Ok(SvgKind::Paths),
         "text" => Ok(SvgKind::Text),
         "vd" => Ok(SvgKind::VectorDrawable),
-        _ => Err(format!("kind is paths, text or vd, not '{v}'")),
+        _ => Err(format!("kind is paths, text or vd, not '{}'", esc(v))),
     }
 }
 
@@ -142,7 +163,7 @@ fn dir_of(v: &str) -> Result<Direction, String> {
         "hrl" => Ok(Direction::Hrl),
         "vlr" => Ok(Direction::Vlr),
         "vrl" => Ok(Direction::Vrl),
-        _ => Err(format!("dir is hlr, hrl, vlr or vrl, not '{v}'")),
+        _ => Err(format!("dir is hlr, hrl, vlr or vrl, not '{}'", esc(v))),
     }
 }
 
@@ -150,7 +171,7 @@ fn align_of(v: &str) -> Result<Align, String> {
     match v {
         "middle" => Ok(Align::Middle),
         "bottom" => Ok(Align::Bottom),
-        _ => Err(format!("align is middle or bottom, not '{v}'")),
+        _ => Err(format!("align is middle or bottom, not '{}'", esc(v))),
     }
 }
 
@@ -159,7 +180,7 @@ fn selectable_of(v: &str) -> Result<Selectable, String> {
         "overlay" => Ok(Selectable::Overlay),
         "svg" => Ok(Selectable::Svg),
         "none" => Ok(Selectable::Off),
-        _ => Err(format!("selectable is overlay, svg or none, not '{v}'")),
+        _ => Err(format!("selectable is overlay, svg or none, not '{}'", esc(v))),
     }
 }
 
@@ -167,7 +188,7 @@ fn shading_of(v: &str) -> Result<Shading, String> {
     match v {
         "uniform" => Ok(Shading::Uniform),
         "hatching" => Ok(Shading::Hatching),
-        _ => Err(format!("shading is uniform or hatching, not '{v}'")),
+        _ => Err(format!("shading is uniform or hatching, not '{}'", esc(v))),
     }
 }
 
@@ -177,7 +198,7 @@ fn apply_json(base: &Settings, obj: &[(String, json::Value)]) -> Result<(Setting
     let mut s = Settings { options: base.options.clone(), kind: base.kind, strict: base.strict };
     let mut text = None;
     for (k, v) in obj {
-        let bad = || format!("the value of '{k}' has the wrong type");
+        let bad = || format!("the value of '{}' has the wrong type", esc(k));
         match (k.as_str(), v) {
             ("text", Str(t)) => text = Some(t.clone()),
             ("id", _) => {}
@@ -205,7 +226,7 @@ fn apply_json(base: &Settings, obj: &[(String, json::Value)]) -> Result<(Setting
                 | "selectable" | "dataText" | "inlineStyle" | "contents" | "signColor" | "bracketColor" | "label" | "standaloneFont",
                 _,
             ) => return Err(bad()),
-            _ => return Err(format!("unknown key '{k}'")),
+            _ => return Err(format!("unknown key '{}'", esc(k))),
         }
     }
     let text = text.ok_or_else(|| "no 'text'".to_string())?;
@@ -317,7 +338,7 @@ fn batch(engine: &mut Engine, base: &Settings) -> ExitCode {
                 o.push_str("\"ok\":false,\"kind\":\"");
                 o.push_str(kind.unwrap_or_else(|| kind_name(e.kind)));
                 o.push_str("\",\"message\":");
-                json::write_string(&e.message, &mut o);
+                json::write_string(&esc(&e.message), &mut o);
                 if let Some(p) = e.position.filter(|_| kind.is_none()) {
                     o.push_str(&format!(",\"position\":{p}"));
                 }
@@ -346,7 +367,7 @@ fn fill_file(engine: &mut Engine, s: &Settings, file: &str, output: Option<&str>
     let mut bytes = Vec::new();
     let read = if file == "-" { io::stdin().lock().read_to_end(&mut bytes).map(|_| ()) } else { std::fs::read(file).map(|b| bytes = b) };
     if let Err(e) = read {
-        eprintln!("hieroxide: cannot read '{file}': {e}");
+        eprintln!("hieroxide: cannot read '{}': {e}", esc(file));
         return ExitCode::from(2);
     }
     let html = match String::from_utf8(bytes) {
@@ -354,7 +375,7 @@ fn fill_file(engine: &mut Engine, s: &Settings, file: &str, output: Option<&str>
         Err(e) => {
             let at = e.utf8_error().valid_up_to();
             let line = 1 + e.as_bytes()[..at].iter().filter(|&&b| b == b'\n').count();
-            eprintln!("hieroxide: {file}:{line}: not UTF-8 (byte {at})");
+            eprintln!("hieroxide: {}:{line}: not UTF-8 (byte {at})", esc(file));
             return ExitCode::from(1);
         }
     };
@@ -368,28 +389,28 @@ fn fill_file(engine: &mut Engine, s: &Settings, file: &str, output: Option<&str>
             border_lost.push(f.line);
         }
         let doc = parse(text).map_err(|e| match e.position {
-            Some(p) => format!("the fragment does not parse: {} (position {p}, in UTF-16 units)", e.message),
-            None => e.message,
+            Some(p) => format!("the fragment does not parse: {} (position {p}, in UTF-16 units)", esc(&e.message)),
+            None => esc(&e.message).into_owned(),
         })?;
-        let layout = engine.layout_with(&doc, &o).map_err(|e| e.message)?;
+        let layout = engine.layout_with(&doc, &o).map_err(|e| esc(&e.message).into_owned())?;
         if !layout.missing_signs().is_empty() {
             if s.strict {
                 return Err(missing_message(layout.missing_signs()));
             }
             lacking.push((f.line, layout.missing_signs().to_vec()));
         }
-        layout.to_svg(SvgKind::Paths).map_err(|e| e.message)
+        layout.to_svg(SvgKind::Paths).map_err(|e| esc(&e.message).into_owned())
     });
     match result {
         Ok((out, warnings)) => {
             for w in warnings {
-                eprintln!("hieroxide: {file}:{}: warning: {}", w.line, w.message);
+                eprintln!("hieroxide: {}:{}: warning: {}", esc(file), w.line, w.message);
             }
             for (line, missing) in lacking {
-                eprintln!("hieroxide: {file}:{line}: warning: {}", missing_message(&missing));
+                eprintln!("hieroxide: {}:{line}: warning: {}", esc(file), missing_message(&missing));
             }
             for line in border_lost {
-                eprintln!("hieroxide: {file}:{line}: warning: the border (data-border) is not drawn: the span's own CSS has to draw it (only a separated span has one)");
+                eprintln!("hieroxide: {}:{line}: warning: the border (data-border) is not drawn: the span's own CSS has to draw it (only a separated span has one)", esc(file));
             }
             let done = match output {
                 Some(path) => std::fs::write(path, out.as_bytes()),
@@ -408,7 +429,7 @@ fn fill_file(engine: &mut Engine, s: &Settings, file: &str, output: Option<&str>
         }
         Err(errors) => {
             for e in &errors {
-                eprintln!("hieroxide: {file}:{}: {}", e.line, e.message);
+                eprintln!("hieroxide: {}:{}: {}", esc(file), e.line, e.message);
             }
             eprintln!("hieroxide: {} problem(s); nothing was written", errors.len());
             ExitCode::from(1)
@@ -418,6 +439,17 @@ fn fill_file(engine: &mut Engine, s: &Settings, file: &str, output: Option<&str>
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn controls_are_written_out_and_the_rest_is_kept() {
+        use super::esc;
+        assert_eq!(esc("plain \u{13000} text: 'x'\n"), "plain \u{13000} text: 'x'\n".replace('\n', "\\u{a}"));
+        assert_eq!(esc("\u{0}\u{1b}\t\u{7f}\u{80}\u{9f}"), "\\u{0}\\u{1b}\\u{9}\\u{7f}\\u{80}\\u{9f}");
+        assert_eq!(esc("\u{61c}\u{200e}\u{200f}\u{202a}\u{202e}\u{2066}\u{2069}"), "\\u{61c}\\u{200e}\\u{200f}\\u{202a}\\u{202e}\\u{2066}\\u{2069}");
+        // Next to the ranges, not in them.
+        assert_eq!(esc("\u{a0}\u{20}\u{200d}\u{2029}\u{202f}\u{2065}\u{206a}\u{61b}\u{61d}"), "\u{a0}\u{20}\u{200d}\u{2029}\u{202f}\u{2065}\u{206a}\u{61b}\u{61d}");
+        assert!(matches!(esc("ordinary"), std::borrow::Cow::Borrowed(_)));
+    }
+
     #[test]
     fn missing_signs_are_listed_as_code_points() {
         assert_eq!(super::missing_message(&['\u{13460}', '\u{1346E}']), "the font has no glyph for U+13460, U+1346E");
@@ -438,7 +470,7 @@ fn main() -> ExitCode {
             println!("hieroxide {}", env!("CARGO_PKG_VERSION"));
             return ExitCode::SUCCESS;
         }
-        Some(other) => return usage(&format!("unknown command '{other}'")),
+        Some(other) => return usage(&format!("unknown command '{}'", esc(other))),
     }
     let mut s = Settings { options: Options::default(), kind: SvgKind::Paths, strict: false };
     let mut font: Option<String> = std::env::var("HIEROXIDE_FONT").ok().filter(|v| !v.is_empty());
@@ -490,7 +522,7 @@ fn main() -> ExitCode {
                 "--no-inline-style" => s.options.inline_style = false,
                 "--contents" => s.options.contents = true,
                 "--standalone-font" => s.options.standalone_font = Some(value("--standalone-font")?),
-                _ => return Err(format!("unknown option '{a}'")),
+                _ => return Err(format!("unknown option '{}'", esc(&a))),
             }
             Ok(())
         })();
@@ -504,14 +536,14 @@ fn main() -> ExitCode {
     let bytes = match std::fs::read(&font_path) {
         Ok(b) => b,
         Err(e) => {
-            eprintln!("hieroxide: cannot read the font '{font_path}': {e}");
+            eprintln!("hieroxide: cannot read the font '{}': {e}", esc(&font_path));
             return ExitCode::from(2);
         }
     };
     let font = match Font::from_bytes(bytes) {
         Ok(f) => f,
         Err(e) => {
-            eprintln!("hieroxide: '{font_path}' is not a usable font: {e}");
+            eprintln!("hieroxide: '{}' is not a usable font: {}", esc(&font_path), esc(&e.to_string()));
             return ExitCode::from(2);
         }
     };
@@ -560,8 +592,8 @@ fn main() -> ExitCode {
         }
         Err(Failure { error: e, .. }) => {
             match e.position {
-                Some(p) => eprintln!("hieroxide: {} (kind: parse, position {p})", e.message),
-                None => eprintln!("hieroxide: {} (kind: {})", e.message, kind_name(e.kind)),
+                Some(p) => eprintln!("hieroxide: {} (kind: parse, position {p})", esc(&e.message)),
+                None => eprintln!("hieroxide: {} (kind: {})", esc(&e.message), kind_name(e.kind)),
             }
             ExitCode::from(1)
         }

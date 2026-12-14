@@ -553,3 +553,43 @@ fn fill_warns_about_a_missing_sign_and_strict_stops() {
     assert_eq!(ok.status.code(), Some(0));
     assert!(ok.stderr.is_empty());
 }
+
+#[test]
+fn a_tag_name_with_controls_is_written_out_in_a_fill_message() {
+    let out = fill(&[], "<p>\n<x\u{1b}[2J\u{202e}y class=\"hierojax\">a</x\u{1b}[2J\u{202e}y>\n</p>".as_bytes());
+    assert_eq!(out.status.code(), Some(0));
+    let err = String::from_utf8(out.stderr).unwrap();
+    assert_eq!(err, "hieroxide: in.html:2: warning: <x\\u{1b}[2j\\u{202e}y> has the class hierojax, and only spans are filled: left as it is\n");
+    assert!(!err.contains('\u{1b}') && !err.contains('\u{202e}'));
+
+    let out = fill(&[], "<span class=\"hierojax\"><b\u{1b}c>\u{13000}</b\u{1b}d></span>".as_bytes());
+    assert_eq!(out.status.code(), Some(1));
+    let err = String::from_utf8(out.stderr).unwrap();
+    assert!(err.contains("</b\\u{1b}d> where </b\\u{1b}c> was expected"), "{err}");
+    assert!(!err.contains('\u{1b}'), "{err:?}");
+}
+
+#[test]
+fn a_file_name_with_controls_is_written_out() {
+    let f = font_arg();
+    let out = run(&["fill", "--font", &f, "no\u{1b}\u{202e}such.html"], None);
+    assert_eq!(out.status.code(), Some(2));
+    let err = String::from_utf8(out.stderr).unwrap();
+    assert!(err.starts_with("hieroxide: cannot read 'no\\u{1b}\\u{202e}such.html': "), "{err}");
+    assert!(!err.contains('\u{1b}') && !err.contains('\u{202e}'), "{err:?}");
+}
+
+#[test]
+fn an_options_key_with_controls_is_written_out() {
+    let f = font_arg();
+    let out = run(&["render", "--font", &f, "--batch"], Some("{\"text\":\"\u{13000}\",\"\\u001bk\u{202e}\":1}\n"));
+    assert_eq!(out.status.code(), Some(1));
+    let line = String::from_utf8(out.stdout).unwrap();
+    assert!(line.contains("\"message\":\"unknown key '\\\\u{1b}k\\\\u{202e}'\""), "{line}");
+    assert!(!line.contains('\u{202e}'), "{line:?}");
+
+    let out = run(&["render", "--font", &f, "--kind", "a\u{1b}\u{202e}b", LINE], None);
+    assert_eq!(out.status.code(), Some(2));
+    let err = String::from_utf8(out.stderr).unwrap();
+    assert!(err.starts_with("hieroxide: kind is paths, text or vd, not 'a\\u{1b}\\u{202e}b'\n"), "{err}");
+}
