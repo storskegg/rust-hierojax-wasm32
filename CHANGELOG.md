@@ -4,6 +4,18 @@ Consistent mode's output counts as API: any change to a reference file in `tests
 listed here, and is a versioned change. Compat mode has no entries, because it has one rule: it
 does what upstream does.
 
+## 0.2.5 (2026-12-14)
+
+No change of output for ordinary input.
+
+- Standalone SVG output escapes the font URL and format where they are written into the style.
+- The command-line tool writes control and bidi characters from its input as `\u{..}` in its messages.
+- `Cargo.lock` moves `serde` off a yanked version.
+- CI runs with a read-only token, actions are pinned by commit, and the release token is scoped to the step that
+  drafts the release.
+- The release order in `tests/README.md` compares the local web zips with CI's before tagging, built with the same
+  wasm-opt (binaryen `version_133`).
+
 ## 0.2.4 (2026-12-13)
 
 No change of output.
