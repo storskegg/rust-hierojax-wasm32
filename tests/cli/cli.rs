@@ -553,3 +553,13 @@ fn fill_warns_about_a_missing_sign_and_strict_stops() {
     assert_eq!(ok.status.code(), Some(0));
     assert!(ok.stderr.is_empty());
 }
+
+#[test]
+fn the_standalone_font_url_is_escaped_in_the_style() {
+    let f = font_arg();
+    let out = run(&["render", "--font", &f, "--kind", "text", "--standalone-font", "a</style>'b)&\nc.otf", LINE], None);
+    assert_eq!(out.status.code(), Some(0));
+    let svg = String::from_utf8(out.stdout).unwrap();
+    assert!(svg.contains("src: url('a\\3c /style\\3e \\27 b\\29 \\26 \\a c.otf') format('opentype');"), "{svg}");
+    assert_eq!(svg.matches("</style>").count(), 1, "{svg}");
+}
