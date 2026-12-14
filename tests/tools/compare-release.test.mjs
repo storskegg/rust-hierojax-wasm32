@@ -71,7 +71,7 @@ test('--files: an exact path that does not exist is missing, not ignored', () =>
   const f = sums('one.sums', `${sha('alpha')}  a.zip\n`);
   const r = run(['--sums', f, '--files', 'dist/a.zip,dist/gone.zip']);
   assert.equal(r.code, 1);
-  assert.ok(r.lines.some((l) => /^MISMATCH\s+gone\.zip/.test(l)));
+  assert.ok(r.lines.some((l) => /^missing\s+gone\.zip/.test(l)));
 });
 
 test('--release: match, mismatch and a missing asset, matched by tag_name', () => {
