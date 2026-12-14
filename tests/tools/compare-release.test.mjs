@@ -61,6 +61,16 @@ test('--sums: a bad line exits 2 and names the line', () => {
   assert.equal(run(['--sums', sums('short.sums', 'abc123  a.zip\n')], []).code, 2);
 });
 
+test('--sums: a file name twice exits 2 and names the file and the line, also with equal hashes', () => {
+  const f = sums('dup.sums', `${sha('alpha')}  a.zip\n${sha('beta')}  b.zip\n${sha('other')}  a.zip\n`);
+  const r = run(['--sums', f], []);
+  assert.equal(r.code, 2);
+  assert.match(r.errs.join('\n'), /dup\.sums:3.*a\.zip/);
+  const same = run(['--sums', sums('dup-same.sums', `${sha('alpha')}  a.zip\n${sha('alpha')} *a.zip\n`)], []);
+  assert.equal(same.code, 2);
+  assert.match(same.errs.join('\n'), /dup-same\.sums:2.*a\.zip/);
+});
+
 test('--only keeps the matching names on both sides', () => {
   const f = sums('all.sums', `${sha('alpha')}  a.zip\n${sha('beta')}  b.zip\n${sha('nope')}  c.tar.gz\n`);
   assert.equal(run(['--sums', f, '--files', 'dist/*'], []).code, 1);
