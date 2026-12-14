@@ -76,6 +76,7 @@ export function parseSums(text, label = 'SHA256SUMS') {
     if (!line.trim()) return;
     const m = /^([0-9a-fA-F]{64}) [ *]([^/\\\0]+)$/.exec(line);
     if (!m) throw new UsageError(`${label}:${i + 1}: not a "<64 hex digits>  <file name>" line: ${JSON.stringify(line)}`);
+    if (out.has(m[2])) throw new UsageError(`${label}:${i + 1}: ${m[2]} is listed twice`);
     out.set(m[2], m[1].toLowerCase());
   });
   return out;
