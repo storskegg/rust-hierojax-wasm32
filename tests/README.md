@@ -542,7 +542,7 @@ node tools/size-check.mjs                     # measure what is in build/
 ```
 
 The tool is node's own brotli (`zlib`, library 1.1.0 in node 24; the `brotli` 1.2.1 command line gives the same
-bytes for these files), so a size depends on the node version only through that library; CI pins node 24.22.2, rustc
+bytes for these files), so a size depends on the node version only through that library; CI pins node 24.24.0, rustc
 1.99.1 (also `rust-toolchain.toml`), wasm-bindgen 0.2.130 and binaryen `version_133`, which is what the limits were set with. `tools/wasm-sizes.mjs` and `twiggy` (not a dependency; `cargo install twiggy`) say
 where the bytes of a `--keep-names` build go. `node tools/build-compat.mjs --no-minify` leaves a script readable.
 
@@ -593,7 +593,7 @@ The shipped wasm modules do not export `set_profile` and `timings`: the benchmar
 
 **The workflow** runs on a `v*` tag push and by hand (Actions, release, Run workflow). Jobs: `web` (Linux: the bundles, with the
 pins of the `size` job of `golden.yml`: Rust 1.99.1, wasm-bindgen 0.2.130, binaryen `version_133` with its sha256, node
-24.22.2); `cli` (one job each for Linux x86_64, macOS x86_64, macOS arm64 and Windows x86_64: `node tools/release.mjs --only
+24.24.0); `cli` (one job each for Linux x86_64, macOS x86_64, macOS arm64 and Windows x86_64: `node tools/release.mjs --only
 cli`); `draft` (downloads the artifacts, writes `SHA256SUMS` and runs `gh release create --draft` on
 `storskegg/rust-hierojax-wasm32`). The release is a draft, named after the tag: look at it, then publish it by hand. A manual run is a dry run: its
 draft is `dryrun-v<version>-<run id>`, titled "DRY RUN, do not publish", on the commit it ran on; delete it afterwards. To release: bump the versions in the crates, update `CHANGELOG.md` and commit. Then, on that commit, run
