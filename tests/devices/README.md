@@ -60,13 +60,21 @@ All of these serve on `localhost`; none sends anything off the machine.
 - **iOS Simulator.** `node tests/devices/run.mjs ios` boots an available iPhone simulator if none is booted
   and runs `xcrun simctl openurl`. The simulator shares the Mac's network, so `localhost` is the Mac. It needs an
   iOS simulator runtime installed (`xcrun simctl list runtimes`; Xcode > Settings > Components).
-- **Android emulator.** `node tests/devices/run.mjs android --serial emulator-5554` takes the shared-device lock
-  (`~/d/storskegg/inkhk3-shared/bin/device lock SERIAL glyph "hieroxide browser tests"`, waiting up to 20
-  minutes), runs `adb -s SERIAL reverse tcp:PORT tcp:PORT`, starts Chrome (`com.android.chrome`) on the URL, waits,
-  removes the reverse and unlocks, also on failure. It opens only Chrome and always passes `-s`. A Chrome that has
+- **Android emulator.** `node tests/devices/run.mjs android --serial emulator-5554` takes the device lock if
+  one is configured (see below, waiting up to 20 minutes), runs `adb -s SERIAL reverse tcp:PORT tcp:PORT`, starts
+  Chrome (`com.android.chrome`) on the URL, waits, removes the reverse and unlocks, also on failure. It opens only
+  Chrome and always passes `-s`. A Chrome that has
   never been run shows a first-run screen ("Make Chrome your own", Terms of Service) and the page does not
   load until someone dismisses it ("Use without an account"); the script does not tap on the device, so do
   that once by hand. After 90 s without word from the page it says so.
+- **Device lock (optional, chosen explicitly).** `android` refuses to run, before it starts the server or
+  touches adb, unless you either set `HIEROXIDE_DEVICE_LOCK` or pass `--no-lock`. If your machine shares devices
+  between users, take your device lock first, or let the script do it for an emulator: set
+  `HIEROXIDE_DEVICE_LOCK` to a lock command (a path; a leading `~/` is your home folder). The script runs it as
+  `CMD status`, `CMD lock SERIAL OWNER "hieroxide browser tests"` (retrying every 30 s for up to 20 minutes while
+  it fails) and `CMD unlock SERIAL OWNER`. OWNER is `HIEROXIDE_DEVICE_LOCK_OWNER`, or your user name when that is
+  unset. With a lock configured, a physical device needs `--no-lock`, and you take its lock yourself. Pass
+  `--no-lock` alone if you hold the device yourself or nothing else shares it; then no lock is taken.
 - **A real phone (Pixel).** The same, with the lock held by whoever uses the phone:
 
   ```sh

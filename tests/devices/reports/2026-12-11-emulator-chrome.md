@@ -4,7 +4,7 @@ This is DJE-76.
 
 - **Browser:** Chrome 113.0.5672.136, the version that ships in the AVD image. Nothing was installed or
   updated.
-- **Emulator:** `Pixel_7_Pro_API_34` (Android 14, arm64), serial emulator-5554, under `bin/device lock`.
+- **Emulator:** `Pixel_7_Pro_API_34` (Android 14, arm64), serial emulator-5554, under the shared-device lock.
   It was booted with `-no-snapshot-save` and shut down afterwards. It reports devicePixelRatio 3.5.
 - **First run:** Chrome's terms were accepted with "Use without an account", on the user's OK for this
   AVD only. There's no Google account on the device, usage and crash reporting are off, and the

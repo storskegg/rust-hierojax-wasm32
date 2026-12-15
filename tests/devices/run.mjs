@@ -14,8 +14,10 @@
 // Safari: needs `safaridriver --enable` once (it asks for sudo; this script never does it). It drives its own
 // automation window and nothing of your own Safari. If remote automation is off, the script prints
 // safaridriver's message and stops.
-// Android: takes the shared-device lock (~/d/storskegg/inkhk3-shared/bin/device) for an emulator, and
-// releases it afterwards, whatever happens; --no-lock for a device you hold yourself (a Pixel on USB).
+// Android: the device lock is chosen explicitly. With HIEROXIDE_DEVICE_LOCK naming a lock command (see
+// README.md), takes that lock for an emulator and releases it afterwards, whatever happens; a physical device
+// then needs --no-lock. --no-lock takes no lock: for a device you hold yourself or that nothing else shares.
+// With neither, the script refuses before it starts the server or touches adb.
 // Only Chrome is opened; no other app is touched.
 import { spawn, execFile } from 'node:child_process';
 import os from 'node:os';
@@ -46,7 +48,18 @@ const sh = async (cmd, args, opts) => {
   return r.stdout.trim();
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const LOCK = path.join(os.homedir(), 'd/storskegg/inkhk3-shared/bin/device');
+// Optional lock command for machines that share devices between users. It is run as
+// `CMD status`, `CMD lock SERIAL OWNER PURPOSE` and `CMD unlock SERIAL OWNER`. A leading ~/ is the home folder.
+const LOCK = (() => {
+  const raw = (process.env.HIEROXIDE_DEVICE_LOCK ?? '').trim();
+  if (!raw) return null;
+  return raw.startsWith('~/') ? path.join(os.homedir(), raw.slice(2)) : raw;
+})();
+const LOCK_OWNER = (process.env.HIEROXIDE_DEVICE_LOCK_OWNER ?? '').trim() || os.userInfo().username;
+const useLock = LOCK !== null && !v['no-lock'];
+if (target === 'android' && LOCK === null && !v['no-lock']) {
+  throw new Error('android needs a device lock: set HIEROXIDE_DEVICE_LOCK (see README.md), or pass --no-lock if you hold the device yourself or nothing else shares it');
+}
 
 const server = await startDeviceServer({ port: Number(v.port) });
 const url = `http://localhost:${server.port}/run.html?label=${encodeURIComponent(label)}&id=${encodeURIComponent(id)}${v.query ? '&' + v.query : ''}`;
@@ -101,22 +114,22 @@ try {
     if (!v.serial) throw new Error('android needs --serial (an emulator-* or a device you hold)');
     const serial = v.serial;
     const emulator = /^emulator-/.test(serial);
-    if (!emulator && !v['no-lock']) throw new Error('only an emulator is locked by this script; for a physical device take the lock yourself and pass --no-lock');
+    if (!emulator && useLock) throw new Error('only an emulator is locked by this script; for a physical device take the lock yourself and pass --no-lock');
     const adb = (...a) => sh('adb', ['-s', serial, ...a]);
     let locked = false;
     cleanup = async () => {
       await adb('reverse', '--remove', `tcp:${server.port}`).catch(() => {});
       if (locked) {
-        const out = await sh(LOCK, ['unlock', serial, 'glyph']).catch((e) => 'UNLOCK FAILED ' + e.message);
+        const out = await sh(LOCK, ['unlock', serial, LOCK_OWNER]).catch((e) => 'UNLOCK FAILED ' + e.message);
         console.log(`${new Date().toISOString()} unlock ${serial}: ${out}`);
       }
     };
-    if (!v['no-lock']) {
+    if (useLock) {
       console.log('lock status: ' + (await sh(LOCK, ['status']).catch((e) => e.message)).replace(/\n/g, ' | '));
       const deadline = Date.now() + 20 * 60 * 1000;
       for (;;) {
         try {
-          const out = await sh(LOCK, ['lock', serial, 'glyph', 'hieroxide browser tests']);
+          const out = await sh(LOCK, ['lock', serial, LOCK_OWNER, 'hieroxide browser tests']);
           locked = true;
           console.log(`${new Date().toISOString()} lock ${serial}: ${out}`);
           break;
