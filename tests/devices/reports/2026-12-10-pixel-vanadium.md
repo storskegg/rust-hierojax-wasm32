@@ -1,7 +1,7 @@
 # Vanadium (Chromium) on GrapheneOS, Pixel — 2026-12-10
 
 DJE-77. The card asked for Chrome, but the Pixel runs GrapheneOS and has no Chrome. Its browser is
-Vanadium (`app.vanadium.browser`), Chromium-based, so the run used Vanadium (JEFE's call).
+Vanadium (`app.vanadium.browser`), Chromium-based, so the run used Vanadium (a maintainer's decision).
 
 - **Browser:** Vanadium 159.0.8154.58.0 (versionCode 815405804), "Chrome/159" in its DevTools version.
   It reports "Chrome/159.0.0.0" and "Android 10; K" in its user agent (reduced UA).
