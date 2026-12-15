@@ -14,9 +14,10 @@
 // Safari: needs `safaridriver --enable` once (it asks for sudo; this script never does it). It drives its own
 // automation window and nothing of your own Safari. If remote automation is off, the script prints
 // safaridriver's message and stops.
-// Android: if HIEROXIDE_DEVICE_LOCK names a lock command (see README.md), takes that lock for an emulator
-// and releases it afterwards, whatever happens; --no-lock for a device you hold yourself (a phone on USB).
-// With the variable unset no lock is taken.
+// Android: the device lock is chosen explicitly. With HIEROXIDE_DEVICE_LOCK naming a lock command (see
+// README.md), takes that lock for an emulator and releases it afterwards, whatever happens; a physical device
+// then needs --no-lock. --no-lock takes no lock: for a device you hold yourself or that nothing else shares.
+// With neither, the script refuses before it starts the server or touches adb.
 // Only Chrome is opened; no other app is touched.
 import { spawn, execFile } from 'node:child_process';
 import os from 'node:os';
@@ -56,6 +57,9 @@ const LOCK = (() => {
 })();
 const LOCK_OWNER = (process.env.HIEROXIDE_DEVICE_LOCK_OWNER ?? '').trim() || os.userInfo().username;
 const useLock = LOCK !== null && !v['no-lock'];
+if (target === 'android' && LOCK === null && !v['no-lock']) {
+  throw new Error('android needs a device lock: set HIEROXIDE_DEVICE_LOCK (see README.md), or pass --no-lock if you hold the device yourself or nothing else shares it');
+}
 
 const server = await startDeviceServer({ port: Number(v.port) });
 const url = `http://localhost:${server.port}/run.html?label=${encodeURIComponent(label)}&id=${encodeURIComponent(id)}${v.query ? '&' + v.query : ''}`;

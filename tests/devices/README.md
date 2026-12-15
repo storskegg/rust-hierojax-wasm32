@@ -67,12 +67,14 @@ All of these serve on `localhost`; none sends anything off the machine.
   never been run shows a first-run screen ("Make Chrome your own", Terms of Service) and the page does not
   load until someone dismisses it ("Use without an account"); the script does not tap on the device, so do
   that once by hand. After 90 s without word from the page it says so.
-- **Device lock (optional).** If your machine shares devices between users, take your device lock first, or
-  let the script do it for an emulator: set `HIEROXIDE_DEVICE_LOCK` to a lock command (a path; a leading `~/` is
-  your home folder). The script runs it as `CMD status`, `CMD lock SERIAL OWNER "hieroxide browser tests"`
-  (retrying every 30 s for up to 20 minutes while it fails) and `CMD unlock SERIAL OWNER`. OWNER is
-  `HIEROXIDE_DEVICE_LOCK_OWNER`, or your user name when that is unset. With a lock configured, a physical device
-  needs `--no-lock`, and you take its lock yourself. With `HIEROXIDE_DEVICE_LOCK` unset no lock is taken.
+- **Device lock (optional, chosen explicitly).** `android` refuses to run, before it starts the server or
+  touches adb, unless you either set `HIEROXIDE_DEVICE_LOCK` or pass `--no-lock`. If your machine shares devices
+  between users, take your device lock first, or let the script do it for an emulator: set
+  `HIEROXIDE_DEVICE_LOCK` to a lock command (a path; a leading `~/` is your home folder). The script runs it as
+  `CMD status`, `CMD lock SERIAL OWNER "hieroxide browser tests"` (retrying every 30 s for up to 20 minutes while
+  it fails) and `CMD unlock SERIAL OWNER`. OWNER is `HIEROXIDE_DEVICE_LOCK_OWNER`, or your user name when that is
+  unset. With a lock configured, a physical device needs `--no-lock`, and you take its lock yourself. Pass
+  `--no-lock` alone if you hold the device yourself or nothing else shares it; then no lock is taken.
 - **A real phone (Pixel).** The same, with the lock held by whoever uses the phone:
 
   ```sh
