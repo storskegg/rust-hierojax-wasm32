@@ -32,6 +32,13 @@ node compare.mjs out/upstream-chromium-A.json.gz out/<other>.json.gz       # exi
 node selfcheck.mjs [--engines chromium,firefox] [--hardened] [--no-run]    # the gate, below
 ```
 
+`npm test` is `node --test "test/*.test.mjs"`. Four of its files (`config`, `datatext`, `depth`, `engine`) test the
+compat build and skip their tests when `build/compat` is missing, and `config`'s `syntax.parse` test also when
+`build/embedded` is missing; a skipped test does not fail the run. So build both first
+(`node ../../tools/build-compat.mjs`, `node ../../tools/build-compat.mjs --embed --out ../../build/embedded`).
+`node --test` runs the files in parallel, so several browsers are open at once;
+`node --test --test-concurrency=1 "test/*.test.mjs"` runs one file at a time.
+
 - **Corpus.** Fragments come with their real `data-*` attributes and the computed font size
   and colour of their context: `demo.html`, `testsuite.html` (its `<hierojax-demo>` elements
   expanded by upstream's own script into the 10 variants each), `interactive.html`'s defaults,
@@ -160,6 +167,64 @@ node selfcheck.mjs [--engines chromium,firefox] [--hardened] [--no-run]    # the
 Reference files of consistent mode, compared byte for byte in each engine and natively, and the
 drift against upstream: see `tests/golden/README.md`.
 
+## Parser: `tests/parser/`
+
+The port's parser against upstream's jison parser (`src/syntax.js` with `src/formatting.js`, loaded unmodified in
+a `vm` context by `oracle.mjs`). Native and Node, no browser.
+
+```sh
+node tests/parser/run.mjs [--no-gen] [--no-build]       # the differential test
+cargo test -p hieroxide-core --test parser_fixtures     # a sample of it, no Node
+node tests/parser/mkfixtures.mjs                        # after a full run: rewrite fixtures.txt
+node tests/parser/gen.mjs && cargo run --release -p hieroxide-core --example parser_bench   # parse throughput
+```
+
+- `run.mjs` generates the inputs into `tests/parser/out/` (git-ignored; `gen.mjs`, deterministic) in five
+  classes: fragments of `docs/`, random strings over the token alphabet, mutations, sentences derived from
+  `src/syntax.jison`, and hand-picked edge cases. It builds `examples/parser_dump` (after `cargo clean`), runs the
+  oracle and the Rust parser over each class and compares accept or reject, `toString` and a dump of the tree,
+  line by line. It prints totals by class and the coverage of the grammar's productions by the derived inputs,
+  and exits non-zero on any difference or a production never hit. `--no-gen` and `--no-build` skip those steps.
+- `fixtures.rs` (`parser_fixtures`, a `[[test]]` of `hieroxide-core`, so also part of `cargo test --workspace`)
+  checks the parser against `fixtures.txt`: a sample of short cases from every class, with the oracle's answer.
+  `mkfixtures.mjs` writes it from `out/` of a finished run.
+
+## Nesting depth: `tests/stack/` and `tools/stack-probe.mjs`
+
+The parser allows 256 levels of nesting (the `depth` group of the allowlist above). Whether the wasm build copes
+is checked in two halves:
+
+```sh
+node tests/stack/browsers.mjs [--impl build/compat] [--engines chromium,firefox,webkit]
+node tools/stack-probe.mjs [--depth 256] [--shape vertical|insertion|enclosure|delimited|mixed|insvert|inshor|enclinsvert] [--step 256]
+```
+
+- `browsers.mjs`: the engines' own call stacks. Fragments of 64, 128, 192, 256 and 257 levels through the parity
+  harness's page with `build/compat` (the default `--impl`); up to 256 each must give an `svg`, 257 a parse error.
+  Exit 1 otherwise. Needs `build/compat` and the `tests/parity` install.
+- `stack-probe.mjs`: the module's shadow stack (its own 1 MiB in linear memory). It runs the module in Node with a
+  stand-in canvas host, lowers the initial `__stack_pointer` in the binary and bisects to the least size at which
+  the fragment still lays out: the peak use, to `--step` bytes. A measurement, not a gate. It reads
+  `build/compat/hieroxide_wasm_bg.wasm` and `target/compat-bindgen/hieroxide_wasm.js` (`--module`, `--glue`), so
+  run it after `node tools/build-compat.mjs`, and needs `wasm-tools` on `PATH` (not a dependency).
+
+## Browsers Playwright cannot drive: `tests/devices/`
+
+A server (`server.mjs`) serves a page that runs the checks itself and posts one JSON result back: compat parity on a
+sample of the corpus, consistent mode's golden hashes, path output, a rough speed comparison and the environment.
+See `tests/devices/README.md`.
+
+```sh
+node tests/devices/playwright.mjs [--engines chromium,firefox,webkit]   # the harness itself, in Playwright's engines
+node tests/devices/run.mjs safari|ios|android [--serial SERIAL]        # needs a device or simulator
+node tests/devices/report.mjs [--details]                              # the runs in tests/devices/out/ as a table
+```
+
+`playwright.mjs` needs no device: there the answers are known and every check must pass. It needs the
+`tests/parity` install, the corpus and the builds the README lists. Desktop Safari, the iOS Simulator, the Android
+emulator and a real phone each need that device and its setup (`tests/devices/README.md`, Running on the targets);
+the reports of past runs are in `tests/devices/reports/`.
+
 ## Path blocks, the API and the command line
 
 Native, no browser (the corpus is the golden one, 19,756 fragments, 19,636 of which parse):
@@ -200,7 +265,9 @@ cargo test -p hieroxide-cli      # cli.rs: golden bytes, batch mode, errors; wit
   unit tests are in `crates/hieroxide-cli/src/fill.rs` (`cargo test -p hieroxide-cli --bin hieroxide`).
 
 In the browsers (`tests/paths/`; needs `cargo build --release -p hieroxide-cli` and the `tests/parity` install;
-the first three also the builds of `tools/build-consistent.mjs`):
+`wasm.mjs` also `build/consistent` and `build/consistent-paths` (`node tools/build-consistent.mjs --only consistent`, then
+`--only consistent-paths`), and `rescript.mjs` `build/compat`, `build/consistent-bench` (`node tests/bench/make-consistent.mjs`)
+and `build/consistent-paths`; the others read no build):
 
 ```sh
 node tests/paths/page.mjs        # a page with no script, no font, no stylesheet and the CSP header: 1,020 blocks
@@ -376,7 +443,7 @@ line. The block rule is the page's choice; there is no second contents mode.
 
 ```sh
 node tools/size-check.mjs --build --paths                                                                      # sizes, below
-(cd tests/types && npm install && npm test)                                                                    # index.d.ts
+(cd tests/types && npm ci --ignore-scripts && npm test)                                                        # index.d.ts
 ```
 
 `tests/types` compiles `types.test.ts` against `js/hieroxide/index.d.ts` (what the types promise and what they
@@ -613,6 +680,7 @@ After the tag, and right before you publish the release, run the same command ag
 JS number semantics in Rust (`toFixed`, `String(number)`, `Math.round`, `Number(string)`).
 
 ```sh
+cargo clean                                                 # before a direct cargo test, as above
 cargo test --workspace                                      # unit tests
 cargo test --release -p hieroxide-core matches_real_js -- --ignored --nocapture
 ```
@@ -623,3 +691,40 @@ what real JS computed. About 10 seconds in release mode. `number_to_string` (sho
 `number_from_str` are our own, with no use of the standard library's float formatting or parsing (that was 38 KB of
 code and 12 KB of tables in the compat wasm); `JSNUM_CASES=8000000 JSNUM_SHARDS=8` checks 64M doubles and the
 same 2M strings.
+
+## Full gate: `tools/full-gate.zsh`
+
+Every suite and check above that runs locally and gives a pass or a fail, one step at a time:
+
+```sh
+zsh tools/full-gate.zsh <checkout> <logdir>
+```
+
+In order: the Node and `wasm-opt` versions; `spdx-check.mjs`, `gen-tables.mjs --check` and `tests/tools/`; the
+native tests (`cargo test --workspace`, the golden test, `jsnum`'s ignored test, `tests/parser/run.mjs`); the
+installs, the corpus and the stress corpus; the builds (`size-check.mjs --build --paths`, the embedded and test
+builds, `build/consistent-bench`, the CLI last, because every build cleans `target/` first); the parity unit tests,
+one file at a time; then, one engine at a time, `selfcheck.mjs`, the port against upstream (in corpus order,
+shuffled and on the stress corpus), `realpages.mjs` and the corpus page (also with `forcebatch`), `pagecheck.mjs`,
+`batchedge.mjs`, `mixedpages.mjs`, the golden engines, `tests/stack`, every `tests/paths` script (never
+`selection.mjs --clipboard`) and the device harness in Playwright; `minfont.mjs` in Chromium and Firefox,
+multi-column pages and the golden run with `resistFingerprinting` in Firefox; last `tests/paths/bytes.mjs` and
+`tests/types`. The comment at the end of the script lists what it leaves out and why: what records or rewrites
+files, benchmarks and reports, the device runs, the site options (another repository), downloads of tools and
+browsers, and what runs
+on CI or at release only.
+
+Each step's output goes to `<logdir>/<step>.log`. The script prints a START and a PASS or FAIL line per step, and
+`DONE fails=N expected=M` last; a failing step does not stop the run. On Node 26 the `node-24` step
+prints `FAIL node-24 (expected on v26 until Node 24.24.0 is installed locally)` and counts in `expected=`, not `fails=`;
+on any other wrong version it is an ordinary FAIL in `fails=`, and every other step, a size step included, always counts in `fails=`. It takes no lock and cleans nothing: run it under the
+machine's build-slot lock if there is one, and remove `target/`, `build/`, the `node_modules` folders and the
+`out/` folders afterwards (the script's header lists them). It refuses to start (exit 2) unless `<checkout>` holds
+`tools/full-gate.zsh` and a `Cargo.toml` with `[workspace]`. A run needs the network: the three `npm ci` steps
+(`tests/parity`, `tools`, `tests/types`, all with `--ignore-scripts`) fetch the locked packages from the npm registry.
+No browser is ever downloaded. It takes several hours, so it is run in full at
+release time or when the machines are idle; a branch runs the suites its change touches.
+
+The Node it runs on matters for sizes: `size-check.mjs` measures with node's own brotli, and the first step fails
+unless the Node is 24. CI pins 24.24.0; a local Node 26 can give different brotli sizes, and CI's `size` job is
+the one that counts.
