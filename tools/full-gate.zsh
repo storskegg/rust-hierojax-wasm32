@@ -11,8 +11,9 @@
 #   zsh tools/full-gate.zsh <checkout> <logdir>
 #
 # Each step's output goes to <logdir>/<step>.log; stdout gets START/PASS/FAIL lines and, last,
-# DONE fails=N expected=M. A failed step does not stop the run. The node-24 step's FAIL is expected on Node 26
-# until Node 24.24.0 is installed locally: it counts in expected=, not in fails=.
+# DONE fails=N expected=M. A failed step does not stop the run. Only the node-24 step, and only when the running
+# Node's major version is 26, counts its FAIL in expected= (until Node 24.24.0 is installed locally); on any other
+# wrong version it counts in fails=, like every other step.
 #
 # Cleanup is the caller's, afterwards (the gate leaves all of it behind):
 #   cargo clean
@@ -39,8 +40,8 @@ mkdir -p $LOG
 fails=0
 expected=0
 step() { local name=$1; shift; echo "START $name"; if "$@" > $LOG/$name.log 2>&1; then echo "PASS $name"; else echo "FAIL $name (exit $?)"; fails=$((fails+1)); fi; }
-# step for a check whose failure is expected for now: counted in expected=, not fails=. $1 is the reason.
-step_expected() { local why=$1 name=$2; shift 2; echo "START $name"; if "$@" > $LOG/$name.log 2>&1; then echo "PASS $name"; else echo "FAIL $name ($why)"; expected=$((expected+1)); fi; }
+# The node-24 step only: its FAIL counts in expected= when the running Node's major is 26, else in fails=.
+step_node24() { echo "START node-24"; if "$@" > $LOG/node-24.log 2>&1; then echo "PASS node-24"; else local rc=$?; if [[ $(node -p 'process.versions.node.split(".")[0]' 2>/dev/null) == 26 ]]; then echo "FAIL node-24 (expected on v26 until Node 24.24.0 is installed locally)"; expected=$((expected+1)); else echo "FAIL node-24 (exit $rc)"; fails=$((fails+1)); fi; fi; }
 
 ENGINES=(chromium firefox webkit)
 
@@ -49,7 +50,7 @@ ENGINES=(chromium firefox webkit)
 # ---------------------------------------------------------------------------------------------
 
 # tests/README.md, opening paragraph: "Everything here needs Node 24" (CI pins 24.24.0, Sizes; sizes depend on node's brotli).
-step_expected 'expected on v26 until Node 24.24.0 is installed locally' node-24 node -e 'console.log(process.version, "brotli", process.versions.brotli); process.exit(process.versions.node.split(".")[0] === "24" ? 0 : 1)'
+step_node24 node -e 'console.log(process.version, "brotli", process.versions.brotli); process.exit(process.versions.node.split(".")[0] === "24" ? 0 : 1)'
 # tests/README.md, Releasing: build with binaryen version_133 first on PATH; `wasm-opt --version` says which.
 step wasm-opt-133 zsh -c 'wasm-opt --version && wasm-opt --version | grep -q 133'
 

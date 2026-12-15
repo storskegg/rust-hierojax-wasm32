@@ -715,8 +715,9 @@ browsers, and what runs
 on CI or at release only.
 
 Each step's output goes to `<logdir>/<step>.log`. The script prints a START and a PASS or FAIL line per step, and
-`DONE fails=N expected=M` last; a failing step does not stop the run. On a Node other than 24 the `node-24` step
-prints `FAIL node-24 (expected on v26 until Node 24.24.0 is installed locally)` and counts in `expected=`, not `fails=`. It takes no lock and cleans nothing: run it under the
+`DONE fails=N expected=M` last; a failing step does not stop the run. On Node 26 the `node-24` step
+prints `FAIL node-24 (expected on v26 until Node 24.24.0 is installed locally)` and counts in `expected=`, not `fails=`;
+on any other wrong version it is an ordinary FAIL in `fails=`, and every other step, a size step included, always counts in `fails=`. It takes no lock and cleans nothing: run it under the
 machine's build-slot lock if there is one, and remove `target/`, `build/`, the `node_modules` folders and the
 `out/` folders afterwards (the script's header lists them). It refuses to start (exit 2) unless `<checkout>` holds
 `tools/full-gate.zsh` and a `Cargo.toml` with `[workspace]`. A run needs the network: the three `npm ci` steps
