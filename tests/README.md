@@ -714,7 +714,8 @@ files, benchmarks and reports, the device runs, the site options (another reposi
 on CI or at release only.
 
 Each step's output goes to `<logdir>/<step>.log`. The script prints a START and a PASS or FAIL line per step, and
-`DONE fails=N` last; a failing step does not stop the run. It takes no lock and cleans nothing: run it under the
+`DONE fails=N expected=M` last; a failing step does not stop the run. On a Node other than 24 the `node-24` step
+prints `FAIL node-24 (expected on v26 until Node 24.24.0 is installed locally)` and counts in `expected=`, not `fails=`. It takes no lock and cleans nothing: run it under the
 machine's build-slot lock if there is one, and remove `target/`, `build/`, the `node_modules` folders and the
 `out/` folders afterwards (the script's header lists them). It takes several hours, so it is run in full at
 release time or when the machines are idle; a branch runs the suites its change touches.
