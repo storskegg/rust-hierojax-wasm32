@@ -443,7 +443,7 @@ line. The block rule is the page's choice; there is no second contents mode.
 
 ```sh
 node tools/size-check.mjs --build --paths                                                                      # sizes, below
-(cd tests/types && npm ci && npm test)                                                                         # index.d.ts
+(cd tests/types && npm ci --ignore-scripts && npm test)                                                        # index.d.ts
 ```
 
 `tests/types` compiles `types.test.ts` against `js/hieroxide/index.d.ts` (what the types promise and what they
@@ -710,14 +710,18 @@ shuffled and on the stress corpus), `realpages.mjs` and the corpus page (also wi
 `selection.mjs --clipboard`) and the device harness in Playwright; `minfont.mjs` in Chromium and Firefox,
 multi-column pages and the golden run with `resistFingerprinting` in Firefox; last `tests/paths/bytes.mjs` and
 `tests/types`. The comment at the end of the script lists what it leaves out and why: what records or rewrites
-files, benchmarks and reports, the device runs, the site options (another repository), downloads, and what runs
+files, benchmarks and reports, the device runs, the site options (another repository), downloads of tools and
+browsers, and what runs
 on CI or at release only.
 
 Each step's output goes to `<logdir>/<step>.log`. The script prints a START and a PASS or FAIL line per step, and
 `DONE fails=N expected=M` last; a failing step does not stop the run. On a Node other than 24 the `node-24` step
 prints `FAIL node-24 (expected on v26 until Node 24.24.0 is installed locally)` and counts in `expected=`, not `fails=`. It takes no lock and cleans nothing: run it under the
 machine's build-slot lock if there is one, and remove `target/`, `build/`, the `node_modules` folders and the
-`out/` folders afterwards (the script's header lists them). It takes several hours, so it is run in full at
+`out/` folders afterwards (the script's header lists them). It refuses to start (exit 2) unless `<checkout>` holds
+`tools/full-gate.zsh` and a `Cargo.toml` with `[workspace]`. A run needs the network: the three `npm ci` steps
+(`tests/parity`, `tools`, `tests/types`, all with `--ignore-scripts`) fetch the locked packages from the npm registry.
+No browser is ever downloaded. It takes several hours, so it is run in full at
 release time or when the machines are idle; a branch runs the suites its change touches.
 
 The Node it runs on matters for sizes: `size-check.mjs` measures with node's own brotli, and the first step fails

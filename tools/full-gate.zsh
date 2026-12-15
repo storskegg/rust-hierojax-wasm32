@@ -21,12 +21,19 @@
 #          tests/parser/out tests/paths/out tests/devices/out
 #
 # Needs: Node 24 (tests/README.md, the opening paragraph), binaryen version_133 (put first on PATH below), Playwright's
-# cached browsers in ~/Library/Caches/ms-playwright (nothing here downloads a browser). Several hours.
+# cached browsers in ~/Library/Caches/ms-playwright, and the network: the three `npm ci` steps (tests/parity, tools,
+# tests/types) fetch the locked packages from the npm registry, with install scripts off (--ignore-scripts).
+# No browser is ever downloaded. Several hours.
 set -u
 export PATH=$HOME/.local/opt/binaryen-version_133/bin:$PATH
 
 ROOT=${1:?usage: zsh ${0:t} <checkout> <logdir>}
 LOG=${2:?usage: zsh ${0:t} <checkout> <logdir>}
+# Refuse to start, before any cargo clean or rm, unless ROOT is a Hieroxide checkout.
+if [[ ! -f $ROOT/tools/full-gate.zsh || ! -f $ROOT/Cargo.toml ]] || ! grep -q '^\[workspace\]' $ROOT/Cargo.toml; then
+  echo "full-gate: $ROOT is not a Hieroxide checkout (needs tools/full-gate.zsh and a Cargo.toml with [workspace]); not starting" >&2
+  exit 2
+fi
 cd $ROOT || exit 2
 mkdir -p $LOG
 fails=0
@@ -78,9 +85,9 @@ step parser node tests/parser/run.mjs
 # ---------------------------------------------------------------------------------------------
 
 # tests/README.md, the opening paragraph and Parity harness; tests/golden/README.md, the commands: the parity install, no browser download.
-step parity-npm zsh -c 'cd tests/parity && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci --silent'
+step parity-npm zsh -c 'cd tests/parity && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci --silent --ignore-scripts'
 # tests/README.md, Sizes: uglify-js, the build's only JavaScript dependency. Before any build.
-step tools-npm zsh -c 'cd tools && npm ci --silent'
+step tools-npm zsh -c 'cd tools && npm ci --silent --ignore-scripts'
 # tests/README.md, Parity harness: the corpus (corpus/corpus.json, git-ignored) and the check against manifest.json.
 step corpus zsh -c 'cd tests/parity && node corpus/build.mjs && node corpus/build.mjs --check'
 # tests/README.md, Parity harness, Stress corpus: writes tests/parity/out/stress.json.
@@ -186,7 +193,7 @@ step golden-firefox-rfp node tests/golden/engines.mjs --engines firefox --sizes 
 step paths-bytes node tests/paths/bytes.mjs
 
 # tests/README.md, Path blocks (tests/types, from its committed lockfile): the .d.ts tests.
-step types zsh -c 'cd tests/types && npm ci --silent && npm test'
+step types zsh -c 'cd tests/types && npm ci --silent --ignore-scripts && npm test'
 
 echo "DONE fails=$fails expected=$expected"
 
@@ -215,7 +222,7 @@ echo "DONE fails=$fails expected=$expected"
 # Needs another repository:
 #   the site-options runs, run.mjs/realpages.mjs with SITE=/path/to/the/site (README, Parity harness, Site options).
 #   (tests/parity/test/config.test.mjs, in parity-unit, covers the site options of the compat build.)
-# Downloads:
+# Downloads of tools and browsers (the npm ci steps above do fetch their locked packages):
 #   cargo install twiggy (README, Sizes); npx playwright install (CI only; nothing downloads browsers locally).
 # CI-only or release-only:
 #   .github/workflows/parity.yml and golden.yml's Linux runs; compare.mjs --mode linux-vs-mac (a report on a CI
