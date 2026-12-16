@@ -1,7 +1,5 @@
 # Hieroxide
 
-Team rules: ~/.claude-shared/inkhk3/notes/decisions.md; it wins where this file disagrees.
-
 ## Repo facts
 - A Rust/WebAssembly port of hierojax by Dr Mark-Jan Nederhof. This is a public fork, GPL-3.0-only.
 - `docs/` and `src/` are upstream's files. Only read them, never edit them. The parity tests compare against them.
