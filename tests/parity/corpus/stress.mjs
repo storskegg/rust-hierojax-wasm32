@@ -11,7 +11,7 @@
 //   node corpus/stress.mjs                 writes out/stress.json
 //   node run.mjs --engine chromium --corpus out/stress.json --run-id X
 //   node run.mjs --engine chromium --corpus out/stress.json --impl ../../build/compat --run-id X
-//   node compare.mjs out/upstream-chromium-X.json.gz out/compat-chromium-X.json.gz --ignore-parse-error-text
+//   node compare.mjs out/upstream-chromium-X.json.gz out/compat-chromium-X.json.gz --ignore-parse-error-text --corpus out/stress.json
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';

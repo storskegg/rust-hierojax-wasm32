@@ -142,7 +142,7 @@ for e in $ENGINES; do
   # tests/README.md, Parity harness, Stress corpus: both over out/stress.json, then compare as usual.
   step stress-up-$e zsh -c "cd tests/parity && node run.mjs --engine $e --corpus out/stress.json --run-id X"
   step stress-wasm-$e zsh -c "cd tests/parity && node run.mjs --engine $e --corpus out/stress.json --impl ../../build/compat --run-id X"
-  step stress-cmp-$e zsh -c "cd tests/parity && node compare.mjs out/upstream-$e-X.json.gz out/compat-$e-X.json.gz --ignore-parse-error-text"
+  step stress-cmp-$e zsh -c "cd tests/parity && node compare.mjs out/upstream-$e-X.json.gz out/compat-$e-X.json.gz --ignore-parse-error-text --corpus out/stress.json"
   # tests/README.md, Parity harness, Real pages: every page of docs/ in scope, with the embedded build for testsuite.html.
   step realpages-$e zsh -c "cd tests/parity && node realpages.mjs --impl ../../build/compat --embedded ../../build/embedded --engines $e"
   # tests/README.md, Parity harness, Real pages (--corpus-page): the corpus in one page, one processFragments() (needs out/upstream-$e-A.json.gz).

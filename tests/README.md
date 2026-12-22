@@ -106,7 +106,8 @@ compat build and skip their tests when `build/compat` is missing, and `config`'s
   comment, `!important`), every overlay ligature with its insertion places, empty enclosures
   everywhere, deep nesting, very wide canvases, and the `depth` group. Upstream's own code throws
   `RangeError`s and `TypeError`s here. Run both with `--corpus out/stress.json`, then compare as
-  usual. Not in the manifest.
+  usual, also with `--corpus out/stress.json` (without it the groups are unknown and the `depth`
+  entry of the allowlist does not match). Not in the manifest.
 - **Real pages: `realpages.mjs`.** Every page of `docs/` that loads `hierojax.js`, as it stands,
   once with upstream and once with the replacement swapped in through the server. The test calls
   nothing: the page does what it does at `DOMContentLoaded`, in the order and state of a real
