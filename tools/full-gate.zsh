@@ -27,7 +27,11 @@
 #          tests/parity/out tests/parity/corpus/corpus.json \
 #          tests/parser/out tests/paths/out tests/devices/out
 #
-# Needs: Node 24 (tests/README.md, the opening paragraph), binaryen version_133 (put first on PATH below), Playwright's
+# Node: 24 is the supported version (CI pins 24.24.0). Node 26 also runs every step, but its sizes are not
+# authoritative and the node-24 step prints its expected FAIL. Any other major version is unsupported and the
+# node-24 step fails for real.
+#
+# Needs: Node (above), binaryen version_133 (put first on PATH below), Playwright's
 # cached browsers in ~/Library/Caches/ms-playwright, and the network: the three `npm ci` steps (tests/parity, tools,
 # tests/types) fetch the locked packages from the npm registry, with install scripts off (--ignore-scripts).
 # No browser is ever downloaded. Several hours.
@@ -68,8 +72,9 @@ step wasm-opt-133 zsh -c 'wasm-opt --version && wasm-opt --version | grep -q 133
 step spdx node tools/spdx-check.mjs
 # tests/README.md, Licence headers: `node tools/gen-tables.mjs --check` (the generated tables match upstream's data).
 step gen-tables node tools/gen-tables.mjs --check
-# tests/README.md, Releasing: the tests of tools/compare-release.mjs, `node --test tests/tools/`.
-step tools-tests node --test tests/tools/
+# tests/README.md, Releasing: the tests of tools/compare-release.mjs. zsh expands the pattern inside the step's
+# own shell, so no match fails this step (node exits 0 on a quoted pattern that matches nothing).
+step tools-tests zsh -c 'node --test tests/tools/*.test.mjs'
 
 # ---------------------------------------------------------------------------------------------
 # Native (cargo). Each of these cleans target/ first (tests/README.md, the opening paragraphs), so they all run
@@ -124,11 +129,12 @@ step build-cli zsh -c 'cargo clean && cargo build --release -p hieroxide-cli'
 # ---------------------------------------------------------------------------------------------
 # Parity unit tests. After the builds: the compat tests in tests/parity/test skip themselves when
 # build/compat or build/embedded is missing. The files run one at a time (--test-concurrency=1) so
-# that only one browser is open at once; this is `npm test`'s command otherwise.
+# that only one browser is open at once; this is `npm test`'s command otherwise, except that zsh
+# expands the pattern, so that no matching file fails the step.
 # ---------------------------------------------------------------------------------------------
 
 # tests/README.md, Parity harness: `npm test`, the canonicalizer and allowlist tests, in all three engines.
-step parity-unit zsh -c 'cd tests/parity && node --test --test-concurrency=1 "test/*.test.mjs"'
+step parity-unit zsh -c 'cd tests/parity && node --test --test-concurrency=1 test/*.test.mjs'
 
 # ---------------------------------------------------------------------------------------------
 # Browsers, one engine per run: Chromium beside WebKit, then Firefox alone
