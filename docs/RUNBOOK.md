@@ -117,7 +117,8 @@ The last command exits with 0 when they agree. Do the same with `firefox` and `w
 zsh tools/full-gate.zsh "$PWD" /path/to/a/log/folder
 ```
 
-Run it from the top of the checkout. It takes several hours. Each step prints PASS or FAIL, and the last line must say `fails=0`. It leaves its files behind;
+Run it from the top of the checkout. It takes several hours. Each step prints PASS or FAIL, the last line must say `fails=0`, and the script then exits with 0.
+The Chromium and WebKit steps run side by side, so their lines are mixed. It leaves its files behind;
 the comment at the top of the script has the commands that remove them.
 
 **Never** run `tests/paths/selection.mjs` with `--clipboard`: it replaces what's on your clipboard.
