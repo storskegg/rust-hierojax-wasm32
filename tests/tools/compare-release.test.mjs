@@ -2,7 +2,7 @@
 // tools/compare-release.mjs: match, mismatch, missing files on either side, a bad SHA256SUMS line and the
 // release modes, with fixture files in a temporary directory and `gh` replaced by a function.
 //
-//   node --test tests/tools/
+//   node --test "tests/tools/*.test.mjs"
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';

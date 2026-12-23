@@ -735,6 +735,6 @@ machine's build-slot lock if there is one, and remove `target/`, `build/`, the `
 No browser is ever downloaded. It takes several hours, so it is run in full at
 release time or when the machines are idle; a branch runs the suites its change touches.
 
-The Node it runs on matters for sizes: `size-check.mjs` measures with node's own brotli, and the first step fails
-unless the Node is 24. CI pins 24.24.0; a local Node 26 can give different brotli sizes, and CI's `size` job is
-the one that counts.
+Node 24 is the supported version (CI pins 24.24.0). Node 26 also runs every step, but its sizes are not
+authoritative: `size-check.mjs` measures with node's own brotli, which can differ, and CI's `size` job is the one
+that counts. Any other major version is unsupported.
