@@ -12,6 +12,8 @@ Changes to the Android vector drawable (`--kind vd`) only.
   draws nothing. Android refuses to load a `<vector>` with no `<path>`.
 - A drawing whose width or height is zero or negative is now an error, of kind `layout`. A turned sign that the font
   has no glyph for gives one. Android cannot load such a drawable. The path SVG is unchanged.
+- A drawing with a `pathData` of more than 32,767 bytes is now an error, of kind `layout`. Long shaded text gives one.
+  Android's resource compiler replaced such a string with `STRING_TOO_LARGE` and went on. The path SVG is unchanged.
 
 ## 0.2.5 (2026-12-14)
 

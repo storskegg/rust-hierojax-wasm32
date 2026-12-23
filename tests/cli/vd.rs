@@ -571,6 +571,46 @@ fn a_drawing_without_a_positive_size_is_an_error() {
 }
 
 #[test]
+fn a_path_data_that_android_cannot_keep_is_an_error() {
+    // aapt2 replaces a string of more than 32,767 bytes with STRING_TOO_LARGE and goes on. All the shading is one
+    // path: with hatching, 67 damaged signs fit and 68 do not.
+    let damaged = "\u{13000}\u{13455}";
+    let (fits, over) = (damaged.repeat(67), damaged.repeat(68));
+    let x = vd(&["--shading", "hatching"], &fits);
+    let longest = x.split("android:pathData=\"").skip(1).map(|p| p.find('"').unwrap()).max().unwrap();
+    assert!((32_000..=32_767).contains(&longest), "{longest}");
+    let f = font();
+    let f = f.to_str().unwrap();
+    let out = run(&["render", "--font", f, "--kind", "vd", "--shading", "hatching", &over], None);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(out.stdout.is_empty());
+    let err = String::from_utf8_lossy(&out.stderr);
+    for part in ["the shading is too long", "the limit is 32767", "uniform instead of hatched", "kind: layout"] {
+        assert!(err.contains(part), "{part}: {err}");
+    }
+    // Uniform shading of the same text fits; of enough signs it does not, and there is no other shading to offer.
+    vd(&[], &over);
+    let out = run(&["render", "--font", f, "--kind", "vd", &damaged.repeat(1300)], None);
+    assert_eq!(out.status.code(), Some(1));
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("use shorter text") && !err.contains("uniform"), "{err}");
+    // The path SVG is as it was.
+    paths(&["--shading", "hatching"], &over);
+    // In a batch, only that line fails.
+    let input = format!(
+        "{{\"text\":\"{LINE}\",\"id\":1}}\n{{\"text\":\"{over}\",\"shading\":\"hatching\",\"id\":2}}\n{{\"text\":\"{LINE}\",\"id\":3}}\n"
+    );
+    let out = run(&["render", "--font", f, "--kind", "vd", "--batch"], Some(&input));
+    assert_eq!(out.status.code(), Some(1));
+    let text = String::from_utf8(out.stdout).unwrap();
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines.len(), 3);
+    assert!(lines[0].starts_with("{\"id\":1,\"ok\":true,"), "{}", lines[0]);
+    assert!(lines[1].starts_with("{\"id\":2,\"ok\":false,\"kind\":\"layout\",\"message\":\"the shading is too long"), "{}", lines[1]);
+    assert!(lines[2].starts_with("{\"id\":3,\"ok\":true,"), "{}", lines[2]);
+}
+
+#[test]
 fn options_for_the_page_around_a_block_do_not_change_a_drawable() {
     let plain = vd(&[], LINE);
     for args in [

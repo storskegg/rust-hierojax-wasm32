@@ -87,7 +87,9 @@ VECTOR DRAWABLE
   --xmlns, --no-inline-style, --contents, --font-size, --standalone-font. A comment at the top holds
   the text and the label. A drawing with nothing in it (empty text, a blank sign) has one <path> with no
   fill, because Android refuses a <vector> without one. A drawing whose width or height is zero or negative
-  (a turned sign that the font has no glyph for) is an error. fill always writes paths.
+  (a turned sign that the font has no glyph for) is an error. So is one with a pathData of more than 32,767
+  bytes, which Android's resource compiler would not keep: long shaded text gives one (use shorter text, or
+  uniform shading instead of hatching). fill always writes paths.
 
 FILL
   Finds each <span> of FILE whose class has the token hierojax, keeps its opening tag byte for byte,
