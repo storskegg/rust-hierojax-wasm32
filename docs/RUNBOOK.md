@@ -30,6 +30,7 @@ The git remote `upstream` is hierojax itself. Nothing is pushed there.
 | wasm-bindgen, the version in `Cargo.lock` | `wasm-bindgen --version` | 0.2.130 |
 | wasm-opt 133, for release builds | `wasm-opt --version` | 133 |
 | `gh`, signed in | `gh auth status` | your account |
+| Git access to GitHub, for pushing | `ssh -T git@github.com` (if the checkout uses SSH) | a greeting with your user name |
 | Playwright's browsers, for the browser tests | `ls ~/Library/Caches/ms-playwright` | chromium, firefox and webkit |
 
 **wasm-bindgen:**
@@ -65,7 +66,7 @@ export PATH=$HOME/.local/opt/binaryen-version_133/bin:$PATH
 **The browsers.** Nothing here downloads them for you. After `npm ci` in `tests/parity`, `npx playwright install` there fetches the ones that belong to the
 pinned Playwright version. That's needed again whenever that version changes.
 
-No password, key or token is needed for anything but `gh`.
+Only `gh` and pushing with git need you to sign in. Nothing else needs a password, key or token.
 
 ## 3. Daily work
 
@@ -117,14 +118,15 @@ The last command exits with 0 when they agree. Do the same with `firefox` and `w
 zsh tools/full-gate.zsh "$PWD" /path/to/a/log/folder
 ```
 
-Run it from the top of the checkout. It takes several hours. Each step prints PASS or FAIL, the last line must say `fails=0`, and the script then exits with 0.
+Run it from the top of the checkout. It takes about two and a half hours. Each step prints PASS or FAIL, the last line must say `fails=0`, and the script then exits with 0.
 The Chromium and WebKit steps run side by side, so their lines are mixed. It leaves its files behind;
 the comment at the top of the script has the commands that remove them.
 
 **Never** run `tests/paths/selection.mjs` with `--clipboard`: it replaces what's on your clipboard.
 
-On GitHub, every push and pull request runs the `golden` workflow: the consistent-mode tests and the size check. `parity (linux)` and the browser part of
-`golden` are started by hand.
+On GitHub, every push and pull request runs the `golden` workflow: the consistent-mode tests, the tests of the Rust API and the command line, and the size
+check. **It runs no browsers then,** so a green `golden` says nothing about them. The full run on your Mac covers them. The browser part of `golden` and
+`parity (linux)` are started by hand.
 
 ## 4. Releasing, by hand
 
@@ -217,13 +219,29 @@ Only the newest three releases stay on GitHub. Older ones are deleted; their tag
 
 ## 5. When a release is bad
 
-**Never move or delete a tag.** The fix goes out under the next version, even if the release was never published. `v0.2.0` and `v0.2.2` are tags like that.
+**Never move or delete a tag;** GitHub refuses it for `v*` tags too. The fix goes out under the next version, even if the release was never published. `v0.2.0` and `v0.2.2` are tags like that.
+
+The steps for a release that is already published haven't been needed yet, so nobody has tried them.
 
 - **Not published yet:** delete the draft, fix the fault and start again at step 1 with the next version.
 - **Already published:** make the release before it the latest again, so that people who follow "latest" get the good one. Then release the fix.
 
   ```bash
   gh release edit v<THE ONE BEFORE> --repo storskegg/rust-hierojax-wasm32 --latest
+  ```
+
+  The bad release can still be downloaded. Say at the top of its notes that it shouldn't be used, and which version to use instead. The new notes
+  replace the old ones, so start from a copy of those:
+
+  ```bash
+  gh release edit v<V> --repo storskegg/rust-hierojax-wasm32 --notes-file <file>
+  ```
+
+- **Nobody must download its files at all:** delete the release. Its files are then gone from GitHub, but the tag stays. Never add `--cleanup-tag`, which
+  tries to delete the tag as well:
+
+  ```bash
+  gh release delete v<V> --repo storskegg/rust-hierojax-wasm32
   ```
 
 - **People who already have it** can take the files of the release before it. A website that serves the compat script puts the old `hierojax.js` and
@@ -238,7 +256,6 @@ Only the newest three releases stay on GitHub. Older ones are deleted; their tag
 | Your web zips don't match the ones from GitHub | Usually another `wasm-opt`: `wasm-opt --version` must say 133. Then check Rust, wasm-bindgen and that both were built from the same commit |
 | `gen-tables.mjs --check` finds a difference | hierojax's data in `src/` changed. Run `node tools/gen-tables.mjs`, and read the diff |
 | The golden test fails | The output changed. If that wasn't the intention, it's a bug. If it was, `tests/golden/README.md` says how to write new reference files |
-| `tools-tests` fails in the full run on Node 24, with `Cannot find module` | A fault in the script: Node 24 doesn't take a folder there. Run `node --test "tests/tools/*.test.mjs"` yourself; if that passes, all is well |
 | Playwright can't find a browser | Its version changed. Run `npx playwright install` in `tests/parity` |
 | Tests in `tests/parity` are skipped | The compat build is missing: `node tools/build-compat.mjs` |
 | A macOS job of the release workflow is cancelled, "not acquired by Runner" | GitHub had no machine free: `gh run rerun <run id> --failed --repo storskegg/rust-hierojax-wasm32` |
@@ -258,7 +275,8 @@ Only the newest three releases stay on GitHub. Older ones are deleted; their tag
 | `tools/full-gate.zsh <checkout> <log folder>` | Runs every local suite | `target/`, `build/`, the tests' `out/` folders | Yes, for `npm ci` |
 | `tools/size-report.mjs`, `tools/wasm-sizes.mjs`, `tools/stack-probe.mjs` | Measure sizes and stack use | `target/`, or nothing | No |
 
-Cargo also downloads the crates in `Cargo.lock` the first time it builds. All of these scripts can be run again safely. The other files in `tools/` are parts of these.
+Cargo also downloads the crates in `Cargo.lock` the first time it builds. `tools/stack-probe.mjs` also needs `wasm-tools` installed and a finished
+compat build. All of these scripts can be run again safely. The other files in `tools/` are parts of these.
 
 ## 8. Accounts and access
 
