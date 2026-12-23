@@ -13,12 +13,13 @@
 #   zsh tools/full-gate.zsh <checkout> <logdir>
 #
 # Each step's output goes to <logdir>/<step>.log; stdout gets START/PASS/FAIL lines (those of the two lanes
-# interleave) and, last, DONE fails=N expected=M. A failed step does not stop the run, and the exit status
-# is 0 whatever N is, so read the last line. Only the node-24 step, and only when the running Node's major
-# version is 26, counts its FAIL in expected= (until Node 24.24.0 is installed locally); on any other wrong
-# version it counts in fails=, like every other step. A lane that ends before its last step counts one more
-# in fails=. The lanes also leave lane-<engine>.done (and .fails) in <logdir>. INT, TERM or HUP while the
-# lanes run stops them and the processes they started, and exits non-zero (130, 143, 129) with no DONE line.
+# interleave) and, last, DONE fails=N expected=M. A failed step does not stop the run. The exit status is 1
+# if N is above 0 and 0 if it is 0; a refused start exits 2. Only the node-24 step, and only when the running
+# Node's major version is 26, counts its FAIL in expected= (until Node 24.24.0 is installed locally), which
+# does not change the exit status; on any other wrong version it counts in fails=, like every other step. A
+# lane that ends before its last step counts one more in fails=. The lanes also leave lane-<engine>.done
+# (and .fails) in <logdir>. INT, TERM or HUP while the lanes run stops them and the processes they started,
+# and exits non-zero (130, 143, 129) with no DONE line.
 #
 # Cleanup is the caller's, afterwards (the gate leaves all of it behind):
 #   cargo clean
@@ -284,6 +285,7 @@ step paths-bytes node tests/paths/bytes.mjs
 step types zsh -c 'cd tests/types && npm ci --silent --ignore-scripts && npm test'
 
 echo "DONE fails=$fails expected=$expected"
+exit $(( fails > 0 ))
 
 # ---------------------------------------------------------------------------------------------
 # Left out, and why

@@ -721,9 +721,10 @@ ended, Firefox's run alone, then the rest one at a time. Where both lanes would 
 names the engine in it (`out/selfcheck-summary-<engine>.json`, `tests/paths/out/<name>-<engine>`).
 
 Each step's output goes to `<logdir>/<step>.log`. The script prints a START and a PASS or FAIL line per step, and
-`DONE fails=N expected=M` last; a failing step does not stop the run, and the exit status is 0 even with
-failures, so read that line. The two lanes' lines interleave; a lane that ends before its last step counts one
-more failure. INT, TERM or HUP while the lanes run stops them and their processes and exits non-zero. On Node 26
+`DONE fails=N expected=M` last; a failing step does not stop the run. The exit status is 1 if `fails` is above 0
+and 0 if it is 0 (failures counted in `expected=` alone leave it 0). The two lanes' lines interleave; a lane that
+ends before its last step counts one more failure. INT, TERM or HUP while the lanes run stops them and their
+processes and exits non-zero. On Node 26
 the `node-24` step prints `FAIL node-24 (expected on v26 until Node 24.24.0 is installed locally)` and counts in `expected=`, not `fails=`;
 on any other wrong version it is an ordinary FAIL in `fails=`, and every other step, a size step included, always counts in `fails=`. It takes no lock and cleans nothing: run it under the
 machine's build-slot lock if there is one, and remove `target/`, `build/`, the `node_modules` folders and the
