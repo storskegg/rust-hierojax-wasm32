@@ -218,7 +218,7 @@ Compat's parity with upstream is checked on about 19,800 fragments: every sign, 
 test suite and demo pages, and the real texts. Zero differences in the three engines, apart from the
 wording of a parse error and the limit on nesting (see the next section). Upstream differs from itself between
 platforms, so "identical" means identical on the platform it is compared on.
-[`tests/README.md`](tests/README.md) explains how to run all of it.
+[`tests/README.md`](tests/README.md) explains how to run all of it, and [`docs/RUNBOOK.md`](docs/RUNBOOK.md) how to set up a Mac, build and release by hand.
 
 ## Size and speed
 

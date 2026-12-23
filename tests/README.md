@@ -1,6 +1,6 @@
 # Tests
 
-Everything here needs Node 24. The browser tests use Playwright 1.65.0 (pinned in
+Everything here needs Node 24. The browser tests use Playwright 1.66.0 (pinned in
 `parity/package.json`) with the browsers it caches in `~/Library/Caches/ms-playwright`;
 nothing downloads browsers for you locally (`PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci`).
 `docs/` and `src/` are upstream's and are only ever read.
@@ -674,7 +674,7 @@ WebAssembly/binaryen release `version_133`, kept at `~/.local/opt/binaryen-versi
 `download/`), and before tagging compare the sha256 of the four local web zips in `dist/` with the same files of the CI draft (a manual
 run of the workflow on that commit) with `node tools/compare-release.mjs --release dryrun-v<version>-<run id> --only 'hierojax-compat-*.zip,hieroxide-js-*.zip'`: they
 must be identical (it exits non-zero on a mismatch or a missing file). Only then tag `v<version>` and push the tag. A pushed tag is never moved: if its release fails, the fix goes out under the next version.
-The tests of `tools/compare-release.mjs` are in `tests/tools/` and run with `node --test tests/tools/`; they use fixture files and a fake `gh`.
+The tests of `tools/compare-release.mjs` are in `tests/tools/` and run with `node --test "tests/tools/*.test.mjs"`; they use fixture files and a fake `gh`.
 After the tag, and right before you publish the release, run the same command against the tag's draft (`--release v<version> --only 'hierojax-compat-*.zip,hieroxide-js-*.zip'`), and for the CLI archives `node tools/compare-release.mjs --release dryrun-v<version>-<run id> --against v<version> --only 'hieroxide-[0-9]*'`; the CLI archives must now be identical, all four of them. This comparison is a required release step, kept so that a regression in reproducibility shows. Any difference stops the release and is reported to the security review before publishing. Do not skip this run: a release's digests are read as its draft is at that moment, so it must be the last check, right before publishing.
 
 ## `jsnum`: `tests/jsnum/` and `crates/hieroxide-core/src/jsnum.rs`
