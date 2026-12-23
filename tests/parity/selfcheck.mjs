@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The harness gate: upstream against upstream.
 //
-//   node selfcheck.mjs [--engines chromium,firefox,webkit] [--hardened] [--no-run]
+//   node selfcheck.mjs [--engines chromium,firefox,webkit] [--hardened] [--no-run] [--summary FILE]
 //
 // For each engine: two fresh runs in corpus order (run A and B; the gate is 0
 // differences), and one run in a seeded shuffled order (S), compared with A and reported
@@ -11,6 +11,7 @@
 // --hardened adds Firefox with privacy.resistFingerprinting=true (runs H1, H2), compared
 // with itself and with normal Firefox; recorded, not gated.
 // --no-run compares existing files in out/ instead of running.
+// --summary writes the summary to FILE instead of out/selfcheck-summary.json (for runs side by side).
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -25,6 +26,7 @@ const { values: v } = parseArgs({
     'hardened-only': { type: 'boolean' },
     'no-run': { type: 'boolean' },
     shuffle: { type: 'string', default: '1' },
+    summary: { type: 'string' },
   },
 });
 const HERE = path.dirname(new URL(import.meta.url).pathname);
@@ -83,7 +85,7 @@ if (v.hardened || v['hardened-only']) {
 }
 
 fs.mkdirSync(OUT_DIR, { recursive: true });
-fs.writeFileSync(path.join(OUT_DIR, 'selfcheck-summary.json'), JSON.stringify(summary, null, 2));
+fs.writeFileSync(v.summary ?? path.join(OUT_DIR, 'selfcheck-summary.json'), JSON.stringify(summary, null, 2));
 console.log('\nsummary:\n' + JSON.stringify(summary, null, 2));
 console.log(gateFailed ? '\nGATE FAILED: upstream differs from itself' : '\nGATE OK: upstream against upstream shows 0 differences');
 process.exit(gateFailed ? 1 : 0);
