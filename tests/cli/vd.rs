@@ -522,6 +522,25 @@ fn what_a_drawable_cannot_draw_is_an_error() {
 }
 
 #[test]
+fn a_drawing_with_nothing_to_draw_has_a_path_that_draws_nothing() {
+    // Android refuses a `<vector>` with no `<path>` ("no path defined"). Empty text, a blank sign and a
+    // sign that the font has no glyph for draw nothing.
+    let f = font();
+    for text in ["", "\u{13441}", "\u{13460}"] {
+        let out = run(&["render", "--font", f.to_str().unwrap(), "--kind", "vd", "--", text], None);
+        assert!(out.status.success(), "{text:?}");
+        let x = String::from_utf8(out.stdout).unwrap();
+        let tags = check_xml(&x);
+        let paths: Vec<_> = tags.iter().filter(|t| t.0 == "path").collect();
+        assert_eq!(paths.len(), 1, "{text:?}: {x}");
+        assert_eq!(paths[0].1, [("android:pathData".to_string(), "M0 0".to_string())], "no fill, no stroke: {x}");
+        assert!(x.ends_with("\">\n  <path android:pathData=\"M0 0\"/>\n</vector>\n"), "{x}");
+    }
+    // A shading alone is something to draw.
+    assert!(!vd(&[], "\u{13443}").contains("\"M0 0\""));
+}
+
+#[test]
 fn options_for_the_page_around_a_block_do_not_change_a_drawable() {
     let plain = vd(&[], LINE);
     for args in [

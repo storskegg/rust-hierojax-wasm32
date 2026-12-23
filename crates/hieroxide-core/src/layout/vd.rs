@@ -17,6 +17,9 @@
 //! drawable, which keeps the alpha and drops the colour). A shading is black with `fillAlpha`, so
 //! that a tint does not flatten it, of the share of black that the SVG's gray (hatching) or
 //! darkgray (uniform) has on white. It is antialiased: a vector drawable has no `crispEdges`.
+//!
+//! **Nothing to draw** (empty text, a blank sign, a sign the font lacks): one path with no fill,
+//! because Android refuses a `<vector>` without a `<path>`.
 
 use super::em::{fixed, unit, Placed};
 use super::options::{Options, EM_UNITS};
@@ -321,6 +324,11 @@ pub fn write_vector_drawable<O: Outlines>(
         out.push_str("\" android:pathData=\"");
         out.push_str(&shades);
         out.push_str("\"/>\n");
+    }
+    // Android refuses a `<vector>` with no `<path>` when it loads it. This one has no fill and no
+    // stroke, so it draws nothing.
+    if shades.is_empty() && body.is_empty() {
+        out.push_str("  <path android:pathData=\"M0 0\"/>\n");
     }
     out.push_str(&body);
     out.push_str("</vector>\n");

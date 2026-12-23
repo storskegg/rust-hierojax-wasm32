@@ -85,7 +85,8 @@ VECTOR DRAWABLE
   not crisp-edged. --separated and --border are errors (one drawable is one drawing, and it has no CSS
   pixel). These only shape the HTML around a block and are ignored: --selectable, --no-data-text,
   --xmlns, --no-inline-style, --contents, --font-size, --standalone-font. A comment at the top holds
-  the text and the label. fill always writes paths.
+  the text and the label. A drawing with nothing in it (empty text, a blank sign) has one <path> with no
+  fill, because Android refuses a <vector> without one. fill always writes paths.
 
 FILL
   Finds each <span> of FILE whose class has the token hierojax, keeps its opening tag byte for byte,

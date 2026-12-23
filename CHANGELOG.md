@@ -4,6 +4,13 @@ Consistent mode's output counts as API: any change to a reference file in `tests
 listed here, and is a versioned change. Compat mode has no entries, because it has one rule: it
 does what upstream does.
 
+## Unreleased
+
+Changes to the Android vector drawable (`--kind vd`) only.
+
+- A drawing with nothing in it (empty text, a blank sign, a sign the font has no glyph for) now has one `<path>` that
+  draws nothing. Android refuses to load a `<vector>` with no `<path>`.
+
 ## 0.2.5 (2026-12-14)
 
 No change of output for ordinary input.
