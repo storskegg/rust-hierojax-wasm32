@@ -540,6 +540,36 @@ fn a_drawing_with_nothing_to_draw_has_a_path_that_draws_nothing() {
     assert!(!vd(&[], "\u{13443}").contains("\"M0 0\""));
 }
 
+/// A sign that the font has no glyph for, turned: the layout comes to a negative width (in a column,
+/// a negative height), as upstream's does. Android cannot load such a drawable.
+const NEGATIVE: &str = "\u{13460}\u{FE00}";
+
+#[test]
+fn a_drawing_without_a_positive_size_is_an_error() {
+    let f = font();
+    let f = f.to_str().unwrap();
+    for dir in ["hlr", "hrl", "vlr", "vrl"] {
+        let out = run(&["render", "--font", f, "--kind", "vd", "--dir", dir, NEGATIVE], None);
+        assert_eq!(out.status.code(), Some(1), "{dir}");
+        assert!(out.stdout.is_empty(), "{dir}");
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert!(err.contains("zero or negative") && err.contains("kind: layout"), "{dir}: {err}");
+    }
+    // The path SVG is as it was: it follows upstream.
+    assert!(paths(&[], NEGATIVE).contains("viewBox=\"0 0 -"));
+    // In a batch, only that line fails.
+    let input = format!("{{\"text\":\"{LINE}\",\"id\":1}}\n{{\"text\":\"{NEGATIVE}\",\"id\":2}}\n{{\"text\":\"{LINE}\",\"id\":3}}\n");
+    let out = run(&["render", "--font", f, "--kind", "vd", "--batch"], Some(&input));
+    assert_eq!(out.status.code(), Some(1));
+    let text = String::from_utf8(out.stdout).unwrap();
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines.len(), 3);
+    assert!(lines[0].starts_with("{\"id\":1,\"ok\":true,\"vd\":\"<?xml"), "{}", lines[0]);
+    assert!(lines[1].starts_with("{\"id\":2,\"ok\":false,\"kind\":\"layout\",\"message\":\""), "{}", lines[1]);
+    assert!(lines[1].contains("zero or negative"), "{}", lines[1]);
+    assert!(lines[2].starts_with("{\"id\":3,\"ok\":true,\"vd\":\"<?xml"), "{}", lines[2]);
+}
+
 #[test]
 fn options_for_the_page_around_a_block_do_not_change_a_drawable() {
     let plain = vd(&[], LINE);

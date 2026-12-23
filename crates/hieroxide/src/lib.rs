@@ -529,6 +529,13 @@ impl Layout {
         if self.core_opts.border {
             return unsupported("border is not supported with vd: a drawable has no CSS pixel to draw it in");
         }
+        // Android refuses such a `<vector>` when it loads it. The smallest `viewportWidth` that is written
+        // as more than 0 is 0.1 of 1000 to the em.
+        if self.placed.plan.units.iter().any(|u| u.w < 1e-4 || u.h < 1e-4) {
+            let message = "the drawing's width or height is zero or negative (a turned sign that the font has no glyph for does this): \
+                           not supported with vd, as Android cannot load such a drawable";
+            return Err(error(ErrorKind::Layout, message));
+        }
         let color = |what: &str, css: &str| lay::android_color(css).map_err(|m| error(ErrorKind::Unsupported, format!("{what}: {m}")));
         let (sign_color, bracket_color) = (color("sign color", &self.core_opts.signcolor)?, color("bracket color", &self.core_opts.bracketcolor)?);
         let params = lay::VdParams { label: &self.label, source: &self.source, sign_color: &sign_color, bracket_color: &bracket_color };

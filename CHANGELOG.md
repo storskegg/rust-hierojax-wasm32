@@ -10,6 +10,8 @@ Changes to the Android vector drawable (`--kind vd`) only.
 
 - A drawing with nothing in it (empty text, a blank sign, a sign the font has no glyph for) now has one `<path>` that
   draws nothing. Android refuses to load a `<vector>` with no `<path>`.
+- A drawing whose width or height is zero or negative is now an error, of kind `layout`. A turned sign that the font
+  has no glyph for gives one. Android cannot load such a drawable. The path SVG is unchanged.
 
 ## 0.2.5 (2026-12-14)
 
