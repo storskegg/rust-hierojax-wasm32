@@ -154,7 +154,8 @@ compat build and skip their tests when `build/compat` is missing, and `config`'s
 
   (`--config` is given to both runs; the site's script ignores it. The server answers
   `/NewGardiner.woff2` with the bytes of `docs/NewGardiner.otf` for both.)
-- **Linux.** `.github/workflows/parity.yml` is `workflow_dispatch` only. Its `impl` input is
+- **Linux.** `.github/workflows/parity.yml` is `workflow_dispatch` only. Every run compares the corpus it builds
+  with `corpus/manifest.json` (`build.mjs --check`) and, if that fails, carries on and fails at the end. Its `impl` input is
   `upstream` (the baseline for a platform comparison), `compat` or `both`. With `both` it builds the
   compat drop-in, runs both in the chosen engines (run id `linux`), compares them with
   `compare.mjs --ignore-parse-error-text`, runs `realpages.mjs` (pages, and the corpus page),
