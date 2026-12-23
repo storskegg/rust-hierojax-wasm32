@@ -695,7 +695,8 @@ same 2M strings.
 
 ## Full gate: `tools/full-gate.zsh`
 
-Every suite and check above that runs locally and gives a pass or a fail, one step at a time:
+Every suite and check above that runs locally and gives a pass or a fail, one step at a time except for the two
+browser lanes described below:
 
 ```sh
 zsh tools/full-gate.zsh <checkout> <logdir>
@@ -705,7 +706,7 @@ In order: the Node and `wasm-opt` versions; `spdx-check.mjs`, `gen-tables.mjs --
 native tests (`cargo test --workspace`, the golden test, `jsnum`'s ignored test, `tests/parser/run.mjs`); the
 installs, the corpus and the stress corpus; the builds (`size-check.mjs --build --paths`, the embedded and test
 builds, `build/consistent-bench`, the CLI last, because every build cleans `target/` first); the parity unit tests,
-one file at a time; then, one engine at a time, `selfcheck.mjs`, the port against upstream (in corpus order,
+one file at a time; then, per engine, `selfcheck.mjs`, the port against upstream (in corpus order,
 shuffled and on the stress corpus), `realpages.mjs` and the corpus page (also with `forcebatch`), `pagecheck.mjs`,
 `batchedge.mjs`, `mixedpages.mjs`, the golden engines, `tests/stack`, every `tests/paths` script (never
 `selection.mjs --clipboard`) and the device harness in Playwright; `minfont.mjs` in Chromium and Firefox,
@@ -715,9 +716,16 @@ files, benchmarks and reports, the device runs, the site options (another reposi
 browsers, and what runs
 on CI or at release only.
 
+Chromium's per-engine steps run beside WebKit's, as two lanes that each keep the order above; when both have
+ended, Firefox's run alone, then the rest one at a time. Where both lanes would write the same place, the gate
+names the engine in it (`out/selfcheck-summary-<engine>.json`, `tests/paths/out/<name>-<engine>`).
+
 Each step's output goes to `<logdir>/<step>.log`. The script prints a START and a PASS or FAIL line per step, and
-`DONE fails=N expected=M` last; a failing step does not stop the run. On Node 26 the `node-24` step
-prints `FAIL node-24 (expected on v26 until Node 24.24.0 is installed locally)` and counts in `expected=`, not `fails=`;
+`DONE fails=N expected=M` last; a failing step does not stop the run. The exit status is 1 if `fails` is above 0
+and 0 if it is 0 (failures counted in `expected=` alone leave it 0). The two lanes' lines interleave; a lane that
+ends before its last step counts one more failure. INT, TERM or HUP while the lanes run stops them and their
+processes and exits non-zero. On Node 26
+the `node-24` step prints `FAIL node-24 (expected on v26 until Node 24.24.0 is installed locally)` and counts in `expected=`, not `fails=`;
 on any other wrong version it is an ordinary FAIL in `fails=`, and every other step, a size step included, always counts in `fails=`. It takes no lock and cleans nothing: run it under the
 machine's build-slot lock if there is one, and remove `target/`, `build/`, the `node_modules` folders and the
 `out/` folders afterwards (the script's header lists them). It refuses to start (exit 2) unless `<checkout>` holds
