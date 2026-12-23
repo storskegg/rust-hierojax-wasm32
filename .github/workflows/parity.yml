@@ -1,7 +1,8 @@
 name: parity (linux)
 
 # Manual only. Runs the parity corpus on Linux, in the engines asked for, and uploads the
-# results. `impl` says what to run:
+# results. Every run also compares the corpus it builds with corpus/manifest.json and, if that
+# fails, fails at the end. `impl` says what to run:
 #   upstream  upstream hierojax only (the baseline for comparing platforms)
 #   compat    the compat build only
 #   both      upstream and the compat build, and the same gate as on the Mac: the corpus compared
@@ -49,6 +50,7 @@ jobs:
       # The corpus builder reads the pages with Chromium, so it is always installed.
       - run: npx playwright install --with-deps chromium ${ENGINES//,/ }
       - name: Build the corpus and compare it with the manifest
+        id: manifest
         run: node corpus/build.mjs --check
         continue-on-error: true
 
@@ -137,6 +139,17 @@ jobs:
         run: |
           echo "corpus: ${{ steps.corpus.outcome }}, pages: ${{ steps.pages.outcome }}, batching: ${{ steps.batching.outcome }}"
           [ "${{ steps.corpus.outcome }}" = success ] && [ "${{ steps.pages.outcome }}" = success ] && [ "${{ steps.batching.outcome }}" = success ]
+
+      # Whatever `impl` is, and even if a later step failed. `outcome`, not `conclusion`: the
+      # step has continue-on-error.
+      - name: The corpus and the manifest
+        if: ${{ !cancelled() && steps.manifest.outcome != 'skipped' }}
+        run: |
+          echo "corpus against the manifest: ${{ steps.manifest.outcome }}"
+          if [ "${{ steps.manifest.outcome }}" != success ]; then
+            echo "::error::The corpus doesn't match corpus/manifest.json, or could not be built. See the step 'Build the corpus and compare it with the manifest'."
+            exit 1
+          fi
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
