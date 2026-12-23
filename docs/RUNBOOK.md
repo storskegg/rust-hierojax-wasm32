@@ -81,7 +81,7 @@ Every build script empties `target/` and its own output folder first. Run `cargo
 | Build both and check their download sizes | `node tools/size-check.mjs --build` |
 | Check the licence line in every source file | `node tools/spdx-check.mjs` |
 | Check the tables against hierojax's data | `node tools/gen-tables.mjs --check` |
-| The release tools' own tests | `node --test tests/tools/` |
+| The release tools' own tests | `node --test "tests/tools/*.test.mjs"` |
 
 **Does it still do what hierojax does?** This compares the two over about 19,800 fragments, here in Chromium. Build the compat script first.
 
@@ -237,6 +237,7 @@ Only the newest three releases stay on GitHub. Older ones are deleted; their tag
 | Your web zips don't match the ones from GitHub | Usually another `wasm-opt`: `wasm-opt --version` must say 133. Then check Rust, wasm-bindgen and that both were built from the same commit |
 | `gen-tables.mjs --check` finds a difference | hierojax's data in `src/` changed. Run `node tools/gen-tables.mjs`, and read the diff |
 | The golden test fails | The output changed. If that wasn't the intention, it's a bug. If it was, `tests/golden/README.md` says how to write new reference files |
+| `tools-tests` fails in the full run on Node 24, with `Cannot find module` | A fault in the script: Node 24 doesn't take a folder there. Run `node --test "tests/tools/*.test.mjs"` yourself; if that passes, all is well |
 | Playwright can't find a browser | Its version changed. Run `npx playwright install` in `tests/parity` |
 | Tests in `tests/parity` are skipped | The compat build is missing: `node tools/build-compat.mjs` |
 | A macOS job of the release workflow is cancelled, "not acquired by Runner" | GitHub had no machine free: `gh run rerun <run id> --failed --repo storskegg/rust-hierojax-wasm32` |
