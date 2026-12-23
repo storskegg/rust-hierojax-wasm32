@@ -3,13 +3,15 @@
 // Compare two runs fragment by fragment.
 //
 //   node compare.mjs a.json b.json [--allowlist allowlist.json] [--show 5] [--json report.json]
-//                    [--covered-only]
+//                    [--covered-only] [--corpus file.json]
 //       Strict: exits 1 on any difference not covered by the allowlist.
 //       --ignore-parse-error-text: the message after "Error: " in a logged parse error is not
 //       compared (a ruling of the plan: the wasm parser's message may differ from jison's;
 //       the logged text, that an error was logged, and everything else still must match).
 //       --covered-only: a fragment that either run marks `unsupported` (a replacement that
 //       cannot lay it out yet says so) is left out and counted; nothing else is relaxed.
+//       --corpus: ids, groups and classes come from this corpus instead of corpus/corpus.json,
+//       for runs made with run.mjs --corpus (the stress corpus: --corpus out/stress.json).
 //   node compare.mjs --mode linux-vs-mac mac.json linux.json
 //   node compare.mjs --mode linux-vs-mac out/ linux-artifacts/ [--a-run A] [--b-run linux]
 //       Report only (exit 0): how much of each class is identical across platforms, and the
@@ -89,9 +91,8 @@ function normalizeParseErrors(r) {
   return { ...r, console: r.console.map((m) => m.replace(PARSE_ERROR, '$1<parse error>')) };
 }
 
-export function compareRuns(A, B, { allowlist = [], coveredOnly = false, ignoreParseErrorText = false } = {}) {
+export function compareRuns(A, B, { allowlist = [], coveredOnly = false, ignoreParseErrorText = false, corpus = loadCorpus() } = {}) {
   const engine = A.meta.engine;
-  const corpus = loadCorpus();
   const byId = new Map(corpus.items.map((it) => [it.id, it]));
   const ids = [...new Set([...Object.keys(A.results), ...Object.keys(B.results)])].sort();
   const stat = () => ({ n: 0, same: 0, allowed: 0, maxNum: 0, structural: 0, pixels: 0, unsupported: 0, fields: {} });
@@ -229,6 +230,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       allowlist: { type: 'string', default: path.join(HERE, 'allowlist.json') },
       show: { type: 'string', default: '5' },
       json: { type: 'string' },
+      corpus: { type: 'string' },
       mode: { type: 'string', default: 'strict' },
       'linux-vs-mac': { type: 'boolean' },
       impl: { type: 'string', default: 'upstream' },
@@ -240,7 +242,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   });
   const mode = v['linux-vs-mac'] ? 'linux-vs-mac' : v.mode;
   if (positionals.length !== 2 || !['strict', 'linux-vs-mac'].includes(mode)) {
-    console.error('usage: node compare.mjs [--mode strict|linux-vs-mac] [--allowlist f] [--show N] [--json out] a.json b.json');
+    console.error('usage: node compare.mjs [--mode strict|linux-vs-mac] [--allowlist f] [--show N] [--json out] [--corpus file] a.json b.json');
     process.exit(2);
   }
   let pairs;
@@ -258,6 +260,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     pairs = [[readJson(positionals[0]), readJson(positionals[1])]];
   }
   const allowlist = mode === 'strict' && fs.existsSync(v.allowlist) ? loadAllowlist(v.allowlist) : [];
+  // Read before comparing: a missing or unreadable file is an error, not a fall back to the main corpus.
+  const corpus = v.corpus === undefined ? undefined : readJson(v.corpus);
   let failed = false;
   const reports = [];
   for (const [A, B] of pairs) {
@@ -267,7 +271,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       failed = true;
       continue;
     }
-    const rep = compareRuns(A, B, { allowlist, coveredOnly: v['covered-only'], ignoreParseErrorText: v['ignore-parse-error-text'] });
+    const rep = compareRuns(A, B, { allowlist, coveredOnly: v['covered-only'], ignoreParseErrorText: v['ignore-parse-error-text'], corpus });
     console.log(formatReport(rep, A, B, { show: Number(v.show) }) + '\n');
     reports.push({ engine: rep.engine, ...rep, diffs: rep.diffs.map((d) => ({ id: d.id, fields: d.fields, num: d.num })) });
     if (rep.open > 0) failed = true;
