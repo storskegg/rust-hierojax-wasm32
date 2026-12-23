@@ -1,6 +1,6 @@
 # Tests
 
-Everything here needs Node 24. The browser tests use Playwright 1.65.0 (pinned in
+Everything here needs Node 24. The browser tests use Playwright 1.66.0 (pinned in
 `parity/package.json`) with the browsers it caches in `~/Library/Caches/ms-playwright`;
 nothing downloads browsers for you locally (`PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci`).
 `docs/` and `src/` are upstream's and are only ever read.
