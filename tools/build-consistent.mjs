@@ -23,7 +23,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { minify } from './minify.mjs';
 import { remapEnv } from './remap.mjs';
 import { cleanFirst } from './clean.mjs';
 
@@ -36,6 +35,8 @@ const { values: v } = parseArgs({
     'no-minify': { type: 'boolean', default: false },
   },
 });
+// Loaded only to minify, as it needs uglify-js; loaded here so that a run without it stops before the clean.
+const minify = v['no-minify'] ? undefined : (await import('./minify.mjs')).minify;
 // Clean first: cargo's output and the folders of build/ this run writes.
 cleanFirst(['consistent', 'consistent-paths', 'compat-outline', 'compat-fallback'].filter((name) => !v.only || v.only === name).map((name) => `build/${name}`));
 
