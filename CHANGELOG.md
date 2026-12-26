@@ -4,6 +4,19 @@ Consistent mode's output counts as API: any change to a reference file in `tests
 listed here, and is a versioned change. Compat mode has no entries, because it has one rule: it
 does what upstream does.
 
+## Unreleased
+
+Changes to the Android vector drawable (`--kind vd`) and to the build scripts.
+
+- A drawing with nothing in it (empty text, a blank sign, a sign the font has no glyph for) now has one `<path>` that
+  draws nothing. Android refuses to load a `<vector>` with no `<path>`.
+- A drawing whose width or height is zero or negative is now an error, of kind `layout`. A turned sign that the font
+  has no glyph for gives one. Android cannot load such a drawable. The path SVG is unchanged.
+- A drawing with a `pathData` of more than 32,767 bytes is now an error, of kind `layout`. Long shaded text gives one.
+  Android's resource compiler replaced such a string with `STRING_TOO_LARGE` and went on. The path SVG is unchanged.
+- `tools/build-compat.mjs` and `tools/build-consistent.mjs` with `--no-minify` now run without `uglify-js`. Both
+  stopped for the lack of it.
+
 ## 0.2.5 (2026-12-14)
 
 No change of output for ordinary input.

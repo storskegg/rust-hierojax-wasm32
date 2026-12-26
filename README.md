@@ -144,7 +144,12 @@ is used, because every transform the path SVG has is a chain of those. The path 
 `--bracket-color` become `fillColor` (`#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb()`, `rgba()` or a basic name; any other
 colour is an error). Shading is black with `fillAlpha` (a tint keeps it a shade), and it is not crisp-edged. A comment
 at the top has the text and the label. `--separated` and `--border` are errors: a drawable is one drawing, and has no
-CSS pixel to draw a border in. The options that only shape the HTML around a block (`--selectable`, `--no-data-text`,
+CSS pixel to draw a border in. A drawing with nothing
+in it (empty text, a blank sign) has one `<path>` with no fill, because Android refuses a `<vector>` without one. A drawing whose width or height
+is zero or negative (a turned sign that the font has no glyph for) is an error, as Android cannot load it. A `pathData`
+of more than 32,767 bytes is an error too: Android's resource compiler would put `STRING_TOO_LARGE` in its place and
+go on. All the shading of a drawable is one path, so long shaded text gives one; use shorter text, or uniform shading
+instead of hatching. The options that only shape the HTML around a block (`--selectable`, `--no-data-text`,
 `--xmlns`, `--no-inline-style`, `--contents`, `--font-size`, `--standalone-font`) are ignored. `fill` always writes paths.
 
 **Inside the spans a page already has.** A page with `<span class="hierojax" ...>` elements and CSS for them

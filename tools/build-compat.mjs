@@ -33,7 +33,6 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { stripTestLevers } from './strip-test-levers.mjs';
-import { minify } from './minify.mjs';
 import { remapEnv } from './remap.mjs';
 import { cleanFirst } from './clean.mjs';
 
@@ -53,6 +52,8 @@ const { values: v } = parseArgs({
 
 v.out = path.resolve(v.out ?? path.join(ROOT, v['test-levers'] ? 'build/compat-test' : 'build/compat')); // from the caller's folder; the tools below run in ROOT
 const EMBED_DEFAULT = false;
+// Loaded only to minify, as it needs uglify-js; loaded here so that a run without it stops before the clean.
+const minify = v['no-minify'] ? undefined : (await import('./minify.mjs')).minify;
 cleanFirst([v.out]);
 
 const run = (cmd, args, env = {}) =>

@@ -182,6 +182,21 @@ fn the_comment_has_the_text_and_the_label_and_cannot_break_the_xml() {
     assert!(comment.contains("label: a - - b - - - c- "), "{comment:?}");
 }
 
+/// The check of the path data's length skips the comment at the top by its first `-->`, so the writer
+/// must not let one in from the text or the label. The text cannot hold these characters (the parser
+/// refuses them), so the label does.
+#[test]
+fn a_label_cannot_end_the_comment_or_pass_for_an_element() {
+    let label = format!("--> \"<path android:pathData=\"{}\"/> -->", "z".repeat(40_000));
+    let x = vd(&["--label", &label], LINE);
+    assert_eq!(x.matches("-->").count(), 1, "only the comment's own end");
+    let (comment, elements) = x.split_once("-->").unwrap();
+    assert!(comment.contains("label: - -> \"<path android:pathData=\"zzz"));
+    assert!(elements.starts_with("\n<vector "));
+    assert_eq!(elements, vd(&[], LINE).split_once("-->").unwrap().1);
+    check_xml(&x);
+}
+
 /// The points a drawing has, in its viewport: the end and control points of each path, through its
 /// transforms. Two drawings that place the same outlines the same way have the same points.
 mod points {
@@ -519,6 +534,95 @@ fn what_a_drawable_cannot_draw_is_an_error() {
     let out = run(&["fill", "--font", f, "--kind", "vd", "-"], Some(""));
     assert_eq!(out.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&out.stderr).contains("fill writes paths"));
+}
+
+#[test]
+fn a_drawing_with_nothing_to_draw_has_a_path_that_draws_nothing() {
+    // Android refuses a `<vector>` with no `<path>` ("no path defined"). Empty text, a blank sign and a
+    // sign that the font has no glyph for draw nothing.
+    let f = font();
+    for text in ["", "\u{13441}", "\u{13460}"] {
+        let out = run(&["render", "--font", f.to_str().unwrap(), "--kind", "vd", "--", text], None);
+        assert!(out.status.success(), "{text:?}");
+        let x = String::from_utf8(out.stdout).unwrap();
+        let tags = check_xml(&x);
+        let paths: Vec<_> = tags.iter().filter(|t| t.0 == "path").collect();
+        assert_eq!(paths.len(), 1, "{text:?}: {x}");
+        assert_eq!(paths[0].1, [("android:pathData".to_string(), "M0 0".to_string())], "no fill, no stroke: {x}");
+        assert!(x.ends_with("\">\n  <path android:pathData=\"M0 0\"/>\n</vector>\n"), "{x}");
+    }
+    // A shading alone is something to draw.
+    assert!(!vd(&[], "\u{13443}").contains("\"M0 0\""));
+}
+
+/// A sign that the font has no glyph for, turned: the layout comes to a negative width (in a column,
+/// a negative height), as upstream's does. Android cannot load such a drawable.
+const NEGATIVE: &str = "\u{13460}\u{FE00}";
+
+#[test]
+fn a_drawing_without_a_positive_size_is_an_error() {
+    let f = font();
+    let f = f.to_str().unwrap();
+    for dir in ["hlr", "hrl", "vlr", "vrl"] {
+        let out = run(&["render", "--font", f, "--kind", "vd", "--dir", dir, NEGATIVE], None);
+        assert_eq!(out.status.code(), Some(1), "{dir}");
+        assert!(out.stdout.is_empty(), "{dir}");
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert!(err.contains("zero or negative") && err.contains("kind: layout"), "{dir}: {err}");
+    }
+    // The path SVG is as it was: it follows upstream.
+    assert!(paths(&[], NEGATIVE).contains("viewBox=\"0 0 -"));
+    // In a batch, only that line fails.
+    let input = format!("{{\"text\":\"{LINE}\",\"id\":1}}\n{{\"text\":\"{NEGATIVE}\",\"id\":2}}\n{{\"text\":\"{LINE}\",\"id\":3}}\n");
+    let out = run(&["render", "--font", f, "--kind", "vd", "--batch"], Some(&input));
+    assert_eq!(out.status.code(), Some(1));
+    let text = String::from_utf8(out.stdout).unwrap();
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines.len(), 3);
+    assert!(lines[0].starts_with("{\"id\":1,\"ok\":true,\"vd\":\"<?xml"), "{}", lines[0]);
+    assert!(lines[1].starts_with("{\"id\":2,\"ok\":false,\"kind\":\"layout\",\"message\":\""), "{}", lines[1]);
+    assert!(lines[1].contains("zero or negative"), "{}", lines[1]);
+    assert!(lines[2].starts_with("{\"id\":3,\"ok\":true,\"vd\":\"<?xml"), "{}", lines[2]);
+}
+
+#[test]
+fn a_path_data_that_android_cannot_keep_is_an_error() {
+    // aapt2 replaces a string of more than 32,767 bytes with STRING_TOO_LARGE and goes on. All the shading is one
+    // path: with hatching, 67 damaged signs fit and 68 do not.
+    let damaged = "\u{13000}\u{13455}";
+    let (fits, over) = (damaged.repeat(67), damaged.repeat(68));
+    let x = vd(&["--shading", "hatching"], &fits);
+    let longest = x.split("android:pathData=\"").skip(1).map(|p| p.find('"').unwrap()).max().unwrap();
+    assert!((32_000..=32_767).contains(&longest), "{longest}");
+    let f = font();
+    let f = f.to_str().unwrap();
+    let out = run(&["render", "--font", f, "--kind", "vd", "--shading", "hatching", &over], None);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(out.stdout.is_empty());
+    let err = String::from_utf8_lossy(&out.stderr);
+    for part in ["the shading is too long", "the limit is 32767", "uniform instead of hatched", "kind: layout"] {
+        assert!(err.contains(part), "{part}: {err}");
+    }
+    // Uniform shading of the same text fits; of enough signs it does not, and there is no other shading to offer.
+    vd(&[], &over);
+    let out = run(&["render", "--font", f, "--kind", "vd", &damaged.repeat(1300)], None);
+    assert_eq!(out.status.code(), Some(1));
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("use shorter text") && !err.contains("uniform"), "{err}");
+    // The path SVG is as it was.
+    paths(&["--shading", "hatching"], &over);
+    // In a batch, only that line fails.
+    let input = format!(
+        "{{\"text\":\"{LINE}\",\"id\":1}}\n{{\"text\":\"{over}\",\"shading\":\"hatching\",\"id\":2}}\n{{\"text\":\"{LINE}\",\"id\":3}}\n"
+    );
+    let out = run(&["render", "--font", f, "--kind", "vd", "--batch"], Some(&input));
+    assert_eq!(out.status.code(), Some(1));
+    let text = String::from_utf8(out.stdout).unwrap();
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines.len(), 3);
+    assert!(lines[0].starts_with("{\"id\":1,\"ok\":true,"), "{}", lines[0]);
+    assert!(lines[1].starts_with("{\"id\":2,\"ok\":false,\"kind\":\"layout\",\"message\":\"the shading is too long"), "{}", lines[1]);
+    assert!(lines[2].starts_with("{\"id\":3,\"ok\":true,"), "{}", lines[2]);
 }
 
 #[test]

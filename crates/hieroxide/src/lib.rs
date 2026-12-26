@@ -529,10 +529,19 @@ impl Layout {
         if self.core_opts.border {
             return unsupported("border is not supported with vd: a drawable has no CSS pixel to draw it in");
         }
+        // Android refuses such a `<vector>` when it loads it. The smallest `viewportWidth` that is written
+        // as more than 0 is 0.1 of 1000 to the em.
+        if !self.placed.plan.units.iter().all(|u| has_size(u.w, u.h)) {
+            let message = "the drawing's width or height is zero or negative (a turned sign that the font has no glyph for does this): \
+                           not supported with vd, as Android cannot load such a drawable";
+            return Err(error(ErrorKind::Layout, message));
+        }
         let color = |what: &str, css: &str| lay::android_color(css).map_err(|m| error(ErrorKind::Unsupported, format!("{what}: {m}")));
         let (sign_color, bracket_color) = (color("sign color", &self.core_opts.signcolor)?, color("bracket color", &self.core_opts.bracketcolor)?);
         let params = lay::VdParams { label: &self.label, source: &self.source, sign_color: &sign_color, bracket_color: &bracket_color };
-        Ok(lay::write_vector_drawable(&self.placed, &self.core_opts, &params, &self.outlines)?.markup)
+        let drawable = lay::write_vector_drawable(&self.placed, &self.core_opts, &params, &self.outlines)?.markup;
+        check_path_data(&drawable, !self.core_opts.uniform_shade).map_err(|m| error(ErrorKind::Layout, m))?;
+        Ok(drawable)
     }
 
     #[cfg(not(feature = "paths"))]
@@ -736,5 +745,88 @@ impl Layout {
                 }
             }
         }
+    }
+}
+
+/// Whether a drawing's width and height are both large enough for Android to load. NaN is not.
+#[cfg(feature = "paths")]
+fn has_size(w: f64, h: f64) -> bool {
+    w >= 1e-4 && h >= 1e-4
+}
+
+/// The longest string that aapt2 keeps in a compiled XML resource, in bytes of UTF-8. A longer one is replaced by
+/// `STRING_TOO_LARGE`, and the build goes on.
+#[cfg(feature = "paths")]
+const MAX_PATH_DATA: usize = 32_767;
+
+/// Refuse a drawable with a `pathData` that Android's resource compiler would not keep. `hatched`: whether
+/// its shading is hatching.
+#[cfg(feature = "paths")]
+fn check_path_data(drawable: &str, hatched: bool) -> Result<(), String> {
+    // After the comment at the top, which holds the text and the label as they were given (but no `-->`).
+    let elements = drawable.split_once("-->").map_or(drawable, |(_, rest)| rest);
+    for element in elements.split("<path ").skip(1) {
+        let Some((before, after)) = element.split_once("android:pathData=\"") else { continue };
+        let length = after.find('"').unwrap_or(after.len());
+        if length <= MAX_PATH_DATA {
+            continue;
+        }
+        // Only a shading has an alpha.
+        let (what, help) = match (before.contains("android:fillAlpha"), hatched) {
+            (true, true) => ("the shading", "use shorter text, or uniform instead of hatched shading"),
+            (true, false) => ("the shading", "use shorter text"),
+            (false, _) => ("a sign", "leave that sign out"),
+        };
+        return Err(format!(
+            "{what} is too long for an Android vector drawable: its pathData is {length} bytes and the limit is \
+             {MAX_PATH_DATA}: {help}"
+        ));
+    }
+    Ok(())
+}
+
+#[cfg(all(test, feature = "paths"))]
+mod tests {
+    use super::{check_path_data, has_size};
+
+    fn drawable(attributes: &str, length: usize) -> String {
+        format!("<!-- hieroxide: x -->\n<vector>\n  <path {attributes}android:pathData=\"{}\"/>\n</vector>\n", "z".repeat(length))
+    }
+
+    #[test]
+    fn path_data_may_have_32767_bytes_and_no_more() {
+        for attributes in ["android:fillColor=\"#FF000000\" ", "android:fillColor=\"#FF000000\" android:fillAlpha=\"0.498\" "] {
+            assert_eq!(check_path_data(&drawable(attributes, 32_767), true), Ok(()));
+            let message = check_path_data(&drawable(attributes, 32_768), true).unwrap_err();
+            assert!(message.contains("32768 bytes") && message.contains("limit is 32767"), "{message}");
+        }
+    }
+
+    #[test]
+    fn the_message_says_what_is_too_long_and_what_helps() {
+        let shade = drawable("android:fillAlpha=\"0.498\" ", 40_000);
+        let hatched = check_path_data(&shade, true).unwrap_err();
+        assert!(hatched.starts_with("the shading ") && hatched.ends_with("uniform instead of hatched shading"), "{hatched}");
+        let uniform = check_path_data(&shade, false).unwrap_err();
+        assert!(uniform.starts_with("the shading ") && uniform.ends_with("use shorter text"), "{uniform}");
+        let sign = check_path_data(&drawable("", 40_000), true).unwrap_err();
+        assert!(sign.starts_with("a sign ") && !sign.contains("shading"), "{sign}");
+    }
+
+    #[test]
+    fn a_size_is_at_least_1e_4_both_ways() {
+        for bad in [f64::NAN, 0.0, -1.0, 0.999_999e-4, f64::NEG_INFINITY] {
+            assert!(!has_size(bad, 1.0) && !has_size(1.0, bad), "{bad}");
+        }
+        // Infinity passes here: the writer refuses a number that is not finite.
+        for good in [1e-4, 1.0, f64::INFINITY] {
+            assert!(has_size(good, 1.0) && has_size(1.0, good), "{good}");
+        }
+    }
+
+    #[test]
+    fn text_in_the_comment_is_not_an_element() {
+        let text = format!("<!-- label: <path android:pathData=\"{}\" -->\n<vector>\n</vector>\n", "z".repeat(40_000));
+        assert_eq!(check_path_data(&text, false), Ok(()));
     }
 }
