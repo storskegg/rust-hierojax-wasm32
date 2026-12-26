@@ -182,6 +182,21 @@ fn the_comment_has_the_text_and_the_label_and_cannot_break_the_xml() {
     assert!(comment.contains("label: a - - b - - - c- "), "{comment:?}");
 }
 
+/// The check of the path data's length skips the comment at the top by its first `-->`, so the writer
+/// must not let one in from the text or the label. The text cannot hold these characters (the parser
+/// refuses them), so the label does.
+#[test]
+fn a_label_cannot_end_the_comment_or_pass_for_an_element() {
+    let label = format!("--> \"<path android:pathData=\"{}\"/> -->", "z".repeat(40_000));
+    let x = vd(&["--label", &label], LINE);
+    assert_eq!(x.matches("-->").count(), 1, "only the comment's own end");
+    let (comment, elements) = x.split_once("-->").unwrap();
+    assert!(comment.contains("label: - -> \"<path android:pathData=\"zzz"));
+    assert!(elements.starts_with("\n<vector "));
+    assert_eq!(elements, vd(&[], LINE).split_once("-->").unwrap().1);
+    check_xml(&x);
+}
+
 /// The points a drawing has, in its viewport: the end and control points of each path, through its
 /// transforms. Two drawings that place the same outlines the same way have the same points.
 mod points {

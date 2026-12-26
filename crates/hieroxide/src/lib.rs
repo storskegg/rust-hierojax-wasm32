@@ -531,7 +531,7 @@ impl Layout {
         }
         // Android refuses such a `<vector>` when it loads it. The smallest `viewportWidth` that is written
         // as more than 0 is 0.1 of 1000 to the em.
-        if self.placed.plan.units.iter().any(|u| u.w < 1e-4 || u.h < 1e-4) {
+        if !self.placed.plan.units.iter().all(|u| has_size(u.w, u.h)) {
             let message = "the drawing's width or height is zero or negative (a turned sign that the font has no glyph for does this): \
                            not supported with vd, as Android cannot load such a drawable";
             return Err(error(ErrorKind::Layout, message));
@@ -748,6 +748,12 @@ impl Layout {
     }
 }
 
+/// Whether a drawing's width and height are both large enough for Android to load. NaN is not.
+#[cfg(feature = "paths")]
+fn has_size(w: f64, h: f64) -> bool {
+    w >= 1e-4 && h >= 1e-4
+}
+
 /// The longest string that aapt2 keeps in a compiled XML resource, in bytes of UTF-8. A longer one is replaced by
 /// `STRING_TOO_LARGE`, and the build goes on.
 #[cfg(feature = "paths")]
@@ -781,7 +787,7 @@ fn check_path_data(drawable: &str, hatched: bool) -> Result<(), String> {
 
 #[cfg(all(test, feature = "paths"))]
 mod tests {
-    use super::check_path_data;
+    use super::{check_path_data, has_size};
 
     fn drawable(attributes: &str, length: usize) -> String {
         format!("<!-- hieroxide: x -->\n<vector>\n  <path {attributes}android:pathData=\"{}\"/>\n</vector>\n", "z".repeat(length))
@@ -805,6 +811,17 @@ mod tests {
         assert!(uniform.starts_with("the shading ") && uniform.ends_with("use shorter text"), "{uniform}");
         let sign = check_path_data(&drawable("", 40_000), true).unwrap_err();
         assert!(sign.starts_with("a sign ") && !sign.contains("shading"), "{sign}");
+    }
+
+    #[test]
+    fn a_size_is_at_least_1e_4_both_ways() {
+        for bad in [f64::NAN, 0.0, -1.0, 0.999_999e-4, f64::NEG_INFINITY] {
+            assert!(!has_size(bad, 1.0) && !has_size(1.0, bad), "{bad}");
+        }
+        // Infinity passes here: the writer refuses a number that is not finite.
+        for good in [1e-4, 1.0, f64::INFINITY] {
+            assert!(has_size(good, 1.0) && has_size(1.0, good), "{good}");
+        }
     }
 
     #[test]
