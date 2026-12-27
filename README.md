@@ -205,16 +205,20 @@ clear bugs and does a few things differently. The list is in [`CHANGELOG.md`](CH
 
 ## Browser support
 
-Chromium, Firefox and WebKit are tested with Playwright 1.65.0 on macOS. The WebKit is Playwright's build,
-which is the engine's own code. Safari itself (desktop and iOS) is not tested yet, so a release of Safari
-could differ. Compat treats every browser that is
-not Blink or Gecko as WebKit, which can cost speed and not correctness.
+Chromium, Firefox and WebKit are tested with Playwright 1.66.0 on macOS, where the full test suites run. That
+WebKit is Playwright's build, not Safari. Real browsers were also tested once each, by hand, with the device harness:
+Safari 27.2 on a Mac, Mobile Safari 27.2 in the iOS 27.2 Simulator and Chrome 113 in the Android emulator
+(2026-12-11), and Vanadium 159 on a Pixel (2026-12-10). The harness compared 2,500 of the 19,756 corpus fragments
+with upstream, and consistent mode's output with its full set of reference files. All matched; the reports are in
+[`tests/devices/reports/`](tests/devices/reports/). Not tested: Safari on a physical iPhone or iPad, and any
+browser on Windows. These runs are not repeated for every change, so a later Safari release could differ. Compat
+treats every browser that is not Blink or Gecko as WebKit, which can cost speed and not correctness.
 
 Compat's parity with upstream is checked on about 19,800 fragments: every sign, the options matrix, upstream's
 test suite and demo pages, and the real texts. Zero differences in the three engines, apart from the
 wording of a parse error and the limit on nesting (see the next section). Upstream differs from itself between
 platforms, so "identical" means identical on the platform it is compared on.
-[`tests/README.md`](tests/README.md) explains how to run all of it.
+[`tests/README.md`](tests/README.md) explains how to run all of it, and [`docs/RUNBOOK.md`](docs/RUNBOOK.md) how to set up a Mac, build and release by hand.
 
 ## Size and speed
 

@@ -2,18 +2,24 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Full gate for Hieroxide: every suite and check that tests/README.md (and tests/golden/README.md,
 # tests/devices/README.md and the headers of tests/parser/run.mjs and tests/stack/browsers.mjs) says to
-# run locally. One step at a time; browser steps run one engine per run, so Firefox is never running
-# beside another browser of this gate.
+# run locally. One step at a time, except that Chromium's browser steps run beside WebKit's: two lanes, each
+# one step at a time in the same order, started after the installs, builds and parity unit tests and both
+# waited for. Firefox's steps and what follows run alone, so Firefox is never running beside another browser
+# of this gate.
 #
 # Usage. The script takes no lock itself. It builds for hours, so run it under the machine's
 # build-slot lock if you have one (take the slot first, give it back afterwards, on pass or fail):
 #
 #   zsh tools/full-gate.zsh <checkout> <logdir>
 #
-# Each step's output goes to <logdir>/<step>.log; stdout gets START/PASS/FAIL lines and, last,
-# DONE fails=N expected=M. A failed step does not stop the run. Only the node-24 step, and only when the running
-# Node's major version is 26, counts its FAIL in expected= (until Node 24.24.0 is installed locally); on any other
-# wrong version it counts in fails=, like every other step.
+# Each step's output goes to <logdir>/<step>.log; stdout gets START/PASS/FAIL lines (those of the two lanes
+# interleave) and, last, DONE fails=N expected=M. A failed step does not stop the run. The exit status is 1
+# if N is above 0 and 0 if it is 0; a refused start exits 2. Only the node-24 step, and only when the running
+# Node's major version is 26, counts its FAIL in expected= (until Node 24.24.0 is installed locally), which
+# does not change the exit status; on any other wrong version it counts in fails=, like every other step. A
+# lane that ends before its last step counts one more in fails=. The lanes also leave lane-<engine>.done
+# (and .fails) in <logdir>. INT, TERM or HUP while the lanes run stops them and the processes they started,
+# and exits non-zero (130, 143, 129) with no DONE line.
 #
 # Cleanup is the caller's, afterwards (the gate leaves all of it behind):
 #   cargo clean
@@ -21,7 +27,11 @@
 #          tests/parity/out tests/parity/corpus/corpus.json \
 #          tests/parser/out tests/paths/out tests/devices/out
 #
-# Needs: Node 24 (tests/README.md, the opening paragraph), binaryen version_133 (put first on PATH below), Playwright's
+# Node: 24 is the supported version (CI pins 24.24.0). Node 26 also runs every step, but its sizes are not
+# authoritative and the node-24 step prints its expected FAIL. Any other major version is unsupported and the
+# node-24 step fails for real.
+#
+# Needs: Node (above), binaryen version_133 (put first on PATH below), Playwright's
 # cached browsers in ~/Library/Caches/ms-playwright, and the network: the three `npm ci` steps (tests/parity, tools,
 # tests/types) fetch the locked packages from the npm registry, with install scripts off (--ignore-scripts).
 # No browser is ever downloaded. Several hours.
@@ -39,11 +49,11 @@ cd $ROOT || exit 2
 mkdir -p $LOG
 fails=0
 expected=0
-step() { local name=$1; shift; echo "START $name"; if "$@" > $LOG/$name.log 2>&1; then echo "PASS $name"; else echo "FAIL $name (exit $?)"; fails=$((fails+1)); fi; }
+lane=''
+# In a lane (a subshell) a failure is also written to a file, because its fails= is lost with the subshell.
+step() { local name=$1; shift; echo "START $name"; if "$@" > $LOG/$name.log 2>&1; then echo "PASS $name"; else echo "FAIL $name (exit $?)"; fails=$((fails+1)); if [[ -n $lane ]]; then echo $name >> $LOG/lane-$lane.fails; fi; fi; }
 # The node-24 step only: its FAIL counts in expected= when the running Node's major is 26, else in fails=.
 step_node24() { echo "START node-24"; if "$@" > $LOG/node-24.log 2>&1; then echo "PASS node-24"; else local rc=$?; if [[ $(node -p 'process.versions.node.split(".")[0]' 2>/dev/null) == 26 ]]; then echo "FAIL node-24 (expected on v26 until Node 24.24.0 is installed locally)"; expected=$((expected+1)); else echo "FAIL node-24 (exit $rc)"; fails=$((fails+1)); fi; fi; }
-
-ENGINES=(chromium firefox webkit)
 
 # ---------------------------------------------------------------------------------------------
 # Preconditions
@@ -62,8 +72,9 @@ step wasm-opt-133 zsh -c 'wasm-opt --version && wasm-opt --version | grep -q 133
 step spdx node tools/spdx-check.mjs
 # tests/README.md, Licence headers: `node tools/gen-tables.mjs --check` (the generated tables match upstream's data).
 step gen-tables node tools/gen-tables.mjs --check
-# tests/README.md, Releasing: the tests of tools/compare-release.mjs, `node --test tests/tools/`.
-step tools-tests node --test tests/tools/
+# tests/README.md, Releasing: the tests of tools/compare-release.mjs. zsh expands the pattern inside the step's
+# own shell, so no match fails this step (node exits 0 on a quoted pattern that matches nothing).
+step tools-tests zsh -c 'node --test tests/tools/*.test.mjs'
 
 # ---------------------------------------------------------------------------------------------
 # Native (cargo). Each of these cleans target/ first (tests/README.md, the opening paragraphs), so they all run
@@ -118,20 +129,24 @@ step build-cli zsh -c 'cargo clean && cargo build --release -p hieroxide-cli'
 # ---------------------------------------------------------------------------------------------
 # Parity unit tests. After the builds: the compat tests in tests/parity/test skip themselves when
 # build/compat or build/embedded is missing. The files run one at a time (--test-concurrency=1) so
-# that only one browser is open at once; this is `npm test`'s command otherwise.
+# that only one browser is open at once; this is `npm test`'s command otherwise, except that zsh
+# expands the pattern, so that no matching file fails the step.
 # ---------------------------------------------------------------------------------------------
 
 # tests/README.md, Parity harness: `npm test`, the canonicalizer and allowlist tests, in all three engines.
-step parity-unit zsh -c 'cd tests/parity && node --test --test-concurrency=1 "test/*.test.mjs"'
+step parity-unit zsh -c 'cd tests/parity && node --test --test-concurrency=1 test/*.test.mjs'
 
 # ---------------------------------------------------------------------------------------------
-# Browsers, one engine per run
+# Browsers, one engine per run: Chromium beside WebKit, then Firefox alone
 # ---------------------------------------------------------------------------------------------
 
-for e in $ENGINES; do
+# Every step of one engine, in order. No step here may build, run cargo or install: two engines run at once.
+# Whatever two engines would both write gets the engine in its name (--summary, --out).
+engine_steps() {
+  local e=$1
   # tests/README.md, Parity harness, Gate: selfcheck.mjs: upstream against upstream, runs A, B and S.
   # Its run A (out/upstream-$e-A.json.gz) is the upstream side of the compare and of --corpus-page below.
-  step selfcheck-$e zsh -c "cd tests/parity && node selfcheck.mjs --engines $e"
+  step selfcheck-$e zsh -c "cd tests/parity && node selfcheck.mjs --engines $e --summary out/selfcheck-summary-$e.json"
   # tests/README.md, Parity harness, Gate for the port: the compat build over the corpus, compared with upstream's run A.
   step run-wasm-$e zsh -c "cd tests/parity && node run.mjs --engine $e --impl ../../build/compat --run-id W"
   step cmp-$e zsh -c "cd tests/parity && node compare.mjs out/upstream-$e-A.json.gz out/compat-$e-W.json.gz --ignore-parse-error-text"
@@ -165,16 +180,95 @@ for e in $ENGINES; do
   step stack-$e node tests/stack/browsers.mjs --engines $e
   # tests/README.md, Path blocks, the API and the command line (tests/paths): page, pixels, selection, wasm, host, gestures, rescript.
   step paths-page-$e node tests/paths/page.mjs --engines $e
-  step paths-pixels-$e node tests/paths/pixels.mjs --engines $e
+  step paths-pixels-$e node tests/paths/pixels.mjs --engines $e --out tests/paths/out/pixels-$e
   # NEVER add --clipboard to selection.mjs: it replaces the real clipboard (tests/README.md, Path blocks, selection.mjs; CLAUDE.md).
-  step paths-selection-$e node tests/paths/selection.mjs --engines $e
+  step paths-selection-$e node tests/paths/selection.mjs --engines $e --out tests/paths/out/selection-$e
   step paths-wasm-$e node tests/paths/wasm.mjs --engines $e
-  step paths-host-$e node tests/paths/host.mjs --engines $e
-  step paths-gestures-$e node tests/paths/gestures.mjs --engines $e
-  step paths-rescript-$e node tests/paths/rescript.mjs --engines $e
+  step paths-host-$e node tests/paths/host.mjs --engines $e --out tests/paths/out/host-$e
+  step paths-gestures-$e node tests/paths/gestures.mjs --engines $e --out tests/paths/out/gestures-$e
+  step paths-rescript-$e node tests/paths/rescript.mjs --engines $e --out tests/paths/out/rescript-$e
   # tests/devices/README.md, the opening section: the device harness checked in Playwright's engines (no device).
   step devices-harness-$e node tests/devices/playwright.mjs --engines $e
+}
+
+# One lane: an engine's steps, then the mark that says it reached the end. A TERM or HUP sent to the whole
+# process group reaches the lane too: it must stay, so that stop_lanes still finds its processes under it.
+# (A handler, not an ignored signal, so the lane's children do not inherit it. INT is already ignored in a
+# background subshell.)
+run_lane() {
+  lane=$1
+  trap ':' TERM HUP
+  engine_steps $1
+  : > $LOG/lane-$1.done
+}
+
+# The processes under the given PIDs (and those PIDs), by parent PID. Reads the table once per call.
+tree() {
+  local -A kids
+  local pid ppid
+  ps -A -o pid=,ppid= | while read -r pid ppid; do kids[$ppid]+=" $pid"; done
+  local -a todo=($@) all=()
+  while (( ${#todo} )); do
+    pid=$todo[1]; shift todo
+    all+=($pid)
+    todo+=(${=kids[$pid]:-})
+  done
+  print -r -- ${(u)all}
+}
+
+# Stop the lanes and everything they started, and nothing else: only PIDs found under the lanes' own PIDs.
+# The lane shells are frozen first, so they start no further step; their children get TERM (Playwright closes
+# its browsers on it) and whatever is left after 10 s, or was started meanwhile, gets KILL.
+stop_lanes() {
+  trap '' INT TERM HUP PIPE
+  local -a roots found seen new live
+  local pid stat i
+  # $! covers a lane started just before the signal, not yet in lane_pids.
+  for pid in $lane_pids $!; do (( pid > 1 )) && roots+=($pid); done
+  roots=(${(u)roots})
+  (( ${#roots} )) || return 0
+  kill -STOP $roots 2>/dev/null
+  found=($(tree $roots))
+  seen=(${found:|roots})
+  if (( ${#seen} )); then kill -TERM $seen 2>/dev/null; fi
+  for i in {1..100}; do
+    live=()
+    if (( ${#seen} )); then ps -o pid=,stat= -p ${(j:,:)seen} | while read -r pid stat; do [[ $stat == Z* ]] || live+=($pid); done; fi
+    (( ${#live} )) || break
+    sleep 0.1
+  done
+  # Freeze what is left until no new process appears, then kill it all.
+  seen=($live)
+  while true; do
+    found=($(tree $roots $seen))
+    new=(${found:|roots})
+    new=(${new:|seen})
+    (( ${#new} )) || break
+    kill -STOP $new 2>/dev/null
+    seen+=($new)
+  done
+  kill -KILL $seen $roots 2>/dev/null
+  wait
+}
+
+lane_pids=()
+rm -f $LOG/lane-{chromium,webkit}.{fails,done}
+trap 'stop_lanes; echo "full-gate: interrupted (INT)" >&2; exit 130' INT
+trap 'stop_lanes; echo "full-gate: interrupted (TERM)" >&2; exit 143' TERM
+trap 'stop_lanes; echo "full-gate: interrupted (HUP)" >&2; exit 129' HUP
+for e in chromium webkit; do
+  run_lane $e &
+  lane_pids+=($!)
 done
+wait
+trap - INT TERM HUP
+# The lanes' failures, and one for a lane that did not reach its last step.
+for e in chromium webkit; do
+  if [[ -f $LOG/lane-$e.fails ]]; then fails=$((fails + $(grep -c '' $LOG/lane-$e.fails))); fi
+  if [[ ! -f $LOG/lane-$e.done ]]; then echo "FAIL lane-$e (did not finish; steps are missing)"; fails=$((fails+1)); fi
+done
+
+engine_steps firefox
 
 # tests/README.md, Path blocks and A minimum font size: minfont, Chromium and Firefox only (WebKit has no minimum-font setting).
 for e in chromium firefox; do
@@ -197,6 +291,7 @@ step paths-bytes node tests/paths/bytes.mjs
 step types zsh -c 'cd tests/types && npm ci --silent --ignore-scripts && npm test'
 
 echo "DONE fails=$fails expected=$expected"
+exit $(( fails > 0 ))
 
 # ---------------------------------------------------------------------------------------------
 # Left out, and why

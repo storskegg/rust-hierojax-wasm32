@@ -1,6 +1,6 @@
 # Tests
 
-Everything here needs Node 24. The browser tests use Playwright 1.65.0 (pinned in
+Everything here needs Node 24. The browser tests use Playwright 1.66.0 (pinned in
 `parity/package.json`) with the browsers it caches in `~/Library/Caches/ms-playwright`;
 nothing downloads browsers for you locally (`PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci`).
 `docs/` and `src/` are upstream's and are only ever read.
@@ -154,7 +154,8 @@ compat build and skip their tests when `build/compat` is missing, and `config`'s
 
   (`--config` is given to both runs; the site's script ignores it. The server answers
   `/NewGardiner.woff2` with the bytes of `docs/NewGardiner.otf` for both.)
-- **Linux.** `.github/workflows/parity.yml` is `workflow_dispatch` only. Its `impl` input is
+- **Linux.** `.github/workflows/parity.yml` is `workflow_dispatch` only. Every run compares the corpus it builds
+  with `corpus/manifest.json` (`build.mjs --check`) and, if that fails, carries on and fails at the end. Its `impl` input is
   `upstream` (the baseline for a platform comparison), `compat` or `both`. With `both` it builds the
   compat drop-in, runs both in the chosen engines (run id `linux`), compares them with
   `compare.mjs --ignore-parse-error-text`, runs `realpages.mjs` (pages, and the corpus page),
@@ -673,7 +674,7 @@ WebAssembly/binaryen release `version_133`, kept at `~/.local/opt/binaryen-versi
 `download/`), and before tagging compare the sha256 of the four local web zips in `dist/` with the same files of the CI draft (a manual
 run of the workflow on that commit) with `node tools/compare-release.mjs --release dryrun-v<version>-<run id> --only 'hierojax-compat-*.zip,hieroxide-js-*.zip'`: they
 must be identical (it exits non-zero on a mismatch or a missing file). Only then tag `v<version>` and push the tag. A pushed tag is never moved: if its release fails, the fix goes out under the next version.
-The tests of `tools/compare-release.mjs` are in `tests/tools/` and run with `node --test tests/tools/`; they use fixture files and a fake `gh`.
+The tests of `tools/compare-release.mjs` are in `tests/tools/` and run with `node --test "tests/tools/*.test.mjs"`; they use fixture files and a fake `gh`.
 After the tag, and right before you publish the release, run the same command against the tag's draft (`--release v<version> --only 'hierojax-compat-*.zip,hieroxide-js-*.zip'`), and for the CLI archives `node tools/compare-release.mjs --release dryrun-v<version>-<run id> --against v<version> --only 'hieroxide-[0-9]*'`; the CLI archives must now be identical, all four of them. This comparison is a required release step, kept so that a regression in reproducibility shows. Any difference stops the release and is reported to the security review before publishing. Do not skip this run: a release's digests are read as its draft is at that moment, so it must be the last check, right before publishing.
 
 ## `jsnum`: `tests/jsnum/` and `crates/hieroxide-core/src/jsnum.rs`
@@ -695,7 +696,8 @@ same 2M strings.
 
 ## Full gate: `tools/full-gate.zsh`
 
-Every suite and check above that runs locally and gives a pass or a fail, one step at a time:
+Every suite and check above that runs locally and gives a pass or a fail, one step at a time except for the two
+browser lanes described below:
 
 ```sh
 zsh tools/full-gate.zsh <checkout> <logdir>
@@ -705,7 +707,7 @@ In order: the Node and `wasm-opt` versions; `spdx-check.mjs`, `gen-tables.mjs --
 native tests (`cargo test --workspace`, the golden test, `jsnum`'s ignored test, `tests/parser/run.mjs`); the
 installs, the corpus and the stress corpus; the builds (`size-check.mjs --build --paths`, the embedded and test
 builds, `build/consistent-bench`, the CLI last, because every build cleans `target/` first); the parity unit tests,
-one file at a time; then, one engine at a time, `selfcheck.mjs`, the port against upstream (in corpus order,
+one file at a time; then, per engine, `selfcheck.mjs`, the port against upstream (in corpus order,
 shuffled and on the stress corpus), `realpages.mjs` and the corpus page (also with `forcebatch`), `pagecheck.mjs`,
 `batchedge.mjs`, `mixedpages.mjs`, the golden engines, `tests/stack`, every `tests/paths` script (never
 `selection.mjs --clipboard`) and the device harness in Playwright; `minfont.mjs` in Chromium and Firefox,
@@ -715,9 +717,16 @@ files, benchmarks and reports, the device runs, the site options (another reposi
 browsers, and what runs
 on CI or at release only.
 
+Chromium's per-engine steps run beside WebKit's, as two lanes that each keep the order above; when both have
+ended, Firefox's run alone, then the rest one at a time. Where both lanes would write the same place, the gate
+names the engine in it (`out/selfcheck-summary-<engine>.json`, `tests/paths/out/<name>-<engine>`).
+
 Each step's output goes to `<logdir>/<step>.log`. The script prints a START and a PASS or FAIL line per step, and
-`DONE fails=N expected=M` last; a failing step does not stop the run. On Node 26 the `node-24` step
-prints `FAIL node-24 (expected on v26 until Node 24.24.0 is installed locally)` and counts in `expected=`, not `fails=`;
+`DONE fails=N expected=M` last; a failing step does not stop the run. The exit status is 1 if `fails` is above 0
+and 0 if it is 0 (failures counted in `expected=` alone leave it 0). The two lanes' lines interleave; a lane that
+ends before its last step counts one more failure. INT, TERM or HUP while the lanes run stops them and their
+processes and exits non-zero. On Node 26
+the `node-24` step prints `FAIL node-24 (expected on v26 until Node 24.24.0 is installed locally)` and counts in `expected=`, not `fails=`;
 on any other wrong version it is an ordinary FAIL in `fails=`, and every other step, a size step included, always counts in `fails=`. It takes no lock and cleans nothing: run it under the
 machine's build-slot lock if there is one, and remove `target/`, `build/`, the `node_modules` folders and the
 `out/` folders afterwards (the script's header lists them). It refuses to start (exit 2) unless `<checkout>` holds
@@ -726,6 +735,6 @@ machine's build-slot lock if there is one, and remove `target/`, `build/`, the `
 No browser is ever downloaded. It takes several hours, so it is run in full at
 release time or when the machines are idle; a branch runs the suites its change touches.
 
-The Node it runs on matters for sizes: `size-check.mjs` measures with node's own brotli, and the first step fails
-unless the Node is 24. CI pins 24.24.0; a local Node 26 can give different brotli sizes, and CI's `size` job is
-the one that counts.
+Node 24 is the supported version (CI pins 24.24.0). Node 26 also runs every step, but its sizes are not
+authoritative: `size-check.mjs` measures with node's own brotli, which can differ, and CI's `size` job is the one
+that counts. Any other major version is unsupported.
