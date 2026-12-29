@@ -5,7 +5,7 @@ Vanadium (`app.vanadium.browser`), Chromium-based, so the run used Vanadium (a m
 
 - **Browser:** Vanadium 159.0.8154.58.0 (versionCode 815405804), "Chrome/159" in its DevTools version.
   It reports "Chrome/159.0.0.0" and "Android 10; K" in its user agent (reduced UA).
-- **Device:** Pixel (64220DLCQ0011Y), main profile (`--user 0`), over USB adb. 8 cores, devicePixelRatio
+- **Device:** Pixel, main profile (`--user 0`), over USB adb. 8 cores, devicePixelRatio
   2.55, screen 424×943 CSS px.
 - **Harness:** `tests/devices` at 298622f, run by hand rather than `run.mjs android`, because that
   script opens `com.android.chrome` only:
